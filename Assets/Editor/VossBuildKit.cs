@@ -469,6 +469,26 @@ namespace Voss.EditorTools
             return tm;
         }
 
+        /// <summary>
+        /// Informative lettering as a physical poster: a framed paper sheet pinned to the wall, text printed on it.
+        /// <paramref name="facing"/> is the direction the poster faces (its outward normal).
+        /// </summary>
+        public static GameObject Poster(Transform parent, string name, string text, Vector3 pos, Vector3 facing, Vector2 size, Color ink,
+            Material paper = null, FontStyle style = FontStyle.Bold)
+        {
+            var p = Group(parent, name, pos);
+            var t = p.transform;
+            t.localRotation = Quaternion.LookRotation(facing, Vector3.up);
+            Box(t, "Frame", Vector3.zero, new Vector3(size.x + 0.07f, size.y + 0.07f, 0.012f), Mats.OldWood, false);
+            Box(t, "Plate", new Vector3(0f, 0f, 0.007f), new Vector3(size.x, size.y, 0.008f), paper != null ? paper : Mats.OldPaper, false);
+            foreach (float sx in new[] { -1f, 1f })
+                Prim(t, "Pin", PrimitiveType.Sphere, new Vector3(sx * (size.x * 0.5f - 0.04f), size.y * 0.5f - 0.04f, 0.016f), Vector3.one * 0.03f, Mats.RedString, false);
+            int lines = text.Split((char)10).Length;
+            float lineHeight = Mathf.Min(size.y * 0.72f / lines, size.x * 0.14f);
+            Text3D(t, "Text", text, new Vector3(0f, 0f, 0.0125f), Vector3.forward, lineHeight, ink, TextAnchor.MiddleCenter, style, 48);
+            return p;
+        }
+
         // -------------------------------------------------------------- lights
 
         public static Light PointLight(Transform parent, string name, Vector3 pos, Color color, float intensity, float range, bool shadows = false)

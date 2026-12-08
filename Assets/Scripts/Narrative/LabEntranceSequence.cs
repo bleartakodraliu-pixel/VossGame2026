@@ -10,14 +10,14 @@ using Voss.UI;
 namespace Voss.Narrative
 {
     /// <summary>
-    /// Scene 02 opening: elevator doors open, the player steps out, the elevator seals,
+    /// Scene 02 opening: entrance doors open, the player steps out, the entrance seals,
     /// emergency lighting turns red and the experiment terminal activates.
     /// </summary>
     public class LabEntranceSequence : MonoBehaviour
     {
-        [SerializeField] private Transform elevatorDoorLeft;
-        [SerializeField] private Transform elevatorDoorRight;
-        [SerializeField] private PlayerTriggerZone exitElevatorZone;
+        [SerializeField] private Transform entranceDoorLeft;
+        [SerializeField] private Transform entranceDoorRight;
+        [SerializeField] private PlayerTriggerZone exitEntranceZone;
         [SerializeField] private List<Light> hallLights = new List<Light>();
         [SerializeField] private List<Light> emergencyLights = new List<Light>();
         [SerializeField] private TerminalController experimentTerminal;
@@ -40,9 +40,9 @@ namespace Voss.Narrative
 
         public void Configure(Transform left, Transform right, PlayerTriggerZone zone, List<Light> hall, List<Light> emergency, TerminalController terminal)
         {
-            elevatorDoorLeft = left;
-            elevatorDoorRight = right;
-            exitElevatorZone = zone;
+            entranceDoorLeft = left;
+            entranceDoorRight = right;
+            exitEntranceZone = zone;
             hallLights = hall;
             emergencyLights = emergency;
             experimentTerminal = terminal;
@@ -55,10 +55,10 @@ namespace Voss.Narrative
             if (ui != null) ui.EvidenceEnabled = true;
             foreach (var l in hallLights) if (l != null) baseColor[l] = l.color;
             foreach (var l in emergencyLights) if (l != null) l.enabled = false;
-            if (elevatorDoorLeft != null) leftClosed = elevatorDoorLeft.localPosition;
-            if (elevatorDoorRight != null) rightClosed = elevatorDoorRight.localPosition;
+            if (entranceDoorLeft != null) leftClosed = entranceDoorLeft.localPosition;
+            if (entranceDoorRight != null) rightClosed = entranceDoorRight.localPosition;
 
-            if (exitElevatorZone != null) exitElevatorZone.OnPlayerEnter.AddListener(OnPlayerLeftElevator);
+            if (exitEntranceZone != null) exitEntranceZone.OnPlayerEnter.AddListener(OnPlayerLeftEntrance);
 
             if (gm != null && gm.State.CurrentStage != GameStage.Introduction)
             {
@@ -68,20 +68,20 @@ namespace Voss.Narrative
                 experimentTerminal?.SetInstant(MonitorText);
                 return;
             }
-            StartCoroutine(OpenElevator());
+            StartCoroutine(OpenEntrance());
         }
 
         private void SetDoors(float amount)
         {
-            if (elevatorDoorLeft != null) elevatorDoorLeft.localPosition = leftClosed + Vector3.left * (doorSlide * amount);
-            if (elevatorDoorRight != null) elevatorDoorRight.localPosition = rightClosed + Vector3.right * (doorSlide * amount);
+            if (entranceDoorLeft != null) entranceDoorLeft.localPosition = leftClosed + Vector3.left * (doorSlide * amount);
+            if (entranceDoorRight != null) entranceDoorRight.localPosition = rightClosed + Vector3.right * (doorSlide * amount);
         }
 
-        private IEnumerator OpenElevator()
+        private IEnumerator OpenEntrance()
         {
             var gm = GameManager.Instance;
             yield return new WaitForSeconds(1.2f);
-            gm?.Audio.Play(SfxId.Elevator, 0.8f);
+            gm?.Audio.Play(SfxId.MetalMechanism, 0.8f);
             yield return Slide(0f, 1f, 1.8f);
         }
 
@@ -97,7 +97,7 @@ namespace Voss.Narrative
             SetDoors(to);
         }
 
-        private void OnPlayerLeftElevator()
+        private void OnPlayerLeftEntrance()
         {
             if (played) return;
             played = true;
@@ -109,8 +109,8 @@ namespace Voss.Narrative
             var gm = GameManager.Instance;
             yield return new WaitForSeconds(0.8f);
 
-            // Elevator closes and locks.
-            gm?.Audio.Play(SfxId.Elevator, 0.7f);
+            // Entrance closes and locks.
+            gm?.Audio.Play(SfxId.MetalMechanism, 0.7f);
             yield return Slide(1f, 0f, 1.4f);
             gm?.Audio.Play(SfxId.DoorLock, 1f);
             yield return new WaitForSeconds(0.6f);

@@ -22,7 +22,8 @@ namespace Voss.Puzzles
         [SerializeField] private string keypadSubtitle = "WHAT WAS THE FIRST THING I GAVE YOU?";
         [SerializeField] private int digits = 4;
         [SerializeField] private string wrongFeedback = "LOOK BACKWARD.";
-        [SerializeField] private float charsPerSecond = 40f;
+        [SerializeField] private float charsPerSecond = 12f;
+        private const float MaxCharsPerSecond = 14f; // numbers and text appear slowly enough to read
 
         private string[] currentLines = new string[0];
         private Coroutine typing;
@@ -126,7 +127,7 @@ namespace Voss.Puzzles
         {
             currentLines = lines ?? new string[0];
             if (typing != null) StopCoroutine(typing);
-            typing = StartCoroutine(TypeLines(currentLines, 0.15f));
+            typing = StartCoroutine(TypeLines(currentLines, 0.6f));
         }
 
         public void SetInstant(string[] lines)
@@ -166,7 +167,7 @@ namespace Voss.Puzzles
                     acc += l[i];
                     screen.text = acc + "_";
                     if (i % 3 == 0) gm?.Audio.Play(SfxId.Click, 0.15f);
-                    yield return new WaitForSeconds(1f / Mathf.Max(charsPerSecond, 1f));
+                    yield return new WaitForSeconds(1f / Mathf.Clamp(charsPerSecond, 1f, MaxCharsPerSecond));
                 }
                 acc += "\n";
                 screen.text = acc;

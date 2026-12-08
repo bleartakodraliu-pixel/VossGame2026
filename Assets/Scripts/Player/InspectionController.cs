@@ -83,8 +83,8 @@ namespace Voss.Player
                 lightObject.transform.localPosition = new Vector3(0f, 0.12f, 0.1f);
                 inspectionLight = lightObject.AddComponent<Light>();
                 inspectionLight.type = LightType.Point;
-                inspectionLight.color = new Color(1f, 0.95f, 0.85f);
-                inspectionLight.intensity = 1.1f;
+                inspectionLight.color = Color.white; // neutral, so held paintings and objects keep their own colours
+                inspectionLight.intensity = 1.0f;
                 inspectionLight.range = 1.5f;
                 inspectionLight.shadows = LightShadows.None;
             }

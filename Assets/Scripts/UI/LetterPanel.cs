@@ -24,7 +24,7 @@ namespace Voss.UI
             root = backdrop.gameObject;
 
             var paper = UIFactory.Panel(backdrop, "Paper", new Color(0.55f, 0.47f, 0.34f, 1f), false);
-            UIFactory.Center(paper, new Vector2(660f, 800f), new Vector2(0f, 20f));
+            UIFactory.Center(paper, new Vector2(820f, 880f), new Vector2(0f, 20f));
             var edge = paper.gameObject.AddComponent<Outline>();
             edge.effectColor = new Color(0.16f, 0.1f, 0.06f, 1f);
             edge.effectDistance = new Vector2(3f, -3f);
@@ -37,30 +37,33 @@ namespace Voss.UI
             UIFactory.Stretch(inner, 26f);
             inner.GetComponent<Image>().raycastTarget = false;
 
-            var crest = UIFactory.Label(inner, "Crest", "V", 46, new Color(0.45f, 0.06f, 0.05f), TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.Place(crest.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -22f), new Vector2(100f, 60f));
+            var crest = UIFactory.Label(inner, "Crest", "V", 60, new Color(0.45f, 0.06f, 0.05f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            UIFactory.Place(crest.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -20f), new Vector2(120f, 76f));
 
-            body = UIFactory.Label(inner, "Body", "", 25, new Color(0.13f, 0.08f, 0.05f), TextAnchor.UpperLeft, FontStyle.Italic);
-            UIFactory.Place(body.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -100f), new Vector2(520f, 520f));
+            body = UIFactory.Label(inner, "Body", "", 32, new Color(0.13f, 0.08f, 0.05f), TextAnchor.UpperLeft, FontStyle.Italic);
+            UIFactory.Place(body.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -100f), new Vector2(680f, 500f));
             body.lineSpacing = 1.1f;
+            body.resizeTextForBestFit = true; // as large as the sheet allows
+            body.resizeTextMinSize = 22;
+            body.resizeTextMaxSize = 32;
 
             // The ticket, pinned to the bottom of the letter.
             var ticket = UIFactory.Panel(inner, "Ticket", new Color(0.86f, 0.79f, 0.6f, 1f), false);
-            UIFactory.Place(ticket, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(26f, 96f), new Vector2(230f, 96f));
+            UIFactory.Place(ticket, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(30f, 100f), new Vector2(300f, 120f));
             ticket.localRotation = Quaternion.Euler(0f, 0f, 4f);
             ticket.gameObject.AddComponent<Outline>().effectColor = new Color(0.3f, 0.2f, 0.1f, 0.8f);
-            var admit = UIFactory.Label(ticket, "Admit", "VOSS  -  PRIVATE PERFORMANCE", 11, new Color(0.25f, 0.15f, 0.08f), TextAnchor.UpperCenter, FontStyle.Bold);
-            UIFactory.Place(admit.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -8f), new Vector2(220f, 20f));
-            var number = UIFactory.Label(ticket, "Number", "7314", 40, new Color(0.12f, 0.07f, 0.04f), TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.Place(number.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -8f), new Vector2(220f, 60f));
+            var admit = UIFactory.Label(ticket, "Admit", "VOSS  -  PRIVATE PERFORMANCE", 15, new Color(0.25f, 0.15f, 0.08f), TextAnchor.UpperCenter, FontStyle.Bold);
+            UIFactory.Place(admit.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -8f), new Vector2(290f, 26f));
+            var number = UIFactory.Label(ticket, "Number", "7314", 54, new Color(0.12f, 0.07f, 0.04f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            UIFactory.Place(number.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -10f), new Vector2(290f, 80f));
 
-            var take = UIFactory.Button(paper, "TakeLetter", "Take Letter", 24, Take, new Color(0.08f, 0.05f, 0.04f, 0.95f));
-            UIFactory.Place(take.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-36f, 34f), new Vector2(230f, 56f));
+            var take = UIFactory.Button(paper, "TakeLetter", "Take Letter", 28, Take, new Color(0.08f, 0.05f, 0.04f, 0.95f));
+            UIFactory.Place(take.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-36f, 34f), new Vector2(260f, 64f));
             var outline = take.GetComponent<Outline>();
             outline.effectColor = new Color(0.82f, 0.13f, 0.1f, 0.9f);
             outline.effectDistance = new Vector2(2f, -2f);
 
-            var hint = UIFactory.Label(backdrop, "Hint", "Read as long as you like.", 15, UIFactory.Dim, TextAnchor.MiddleCenter, FontStyle.Italic);
+            var hint = UIFactory.Label(backdrop, "Hint", "Read as long as you like.", 18, UIFactory.Dim, TextAnchor.MiddleCenter, FontStyle.Italic);
             UIFactory.Place(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 40f), new Vector2(600f, 30f));
 
             root.SetActive(false);
