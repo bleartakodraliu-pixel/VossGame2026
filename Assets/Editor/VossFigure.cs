@@ -85,5 +85,22 @@ namespace Voss.EditorTools
             Populate(g.transform);
             return g;
         }
+
+        /// <summary>
+        /// The same figure as a projection: identical geometry and proportions, every part drawn with
+        /// <paramref name="projectionMaterial"/> (translucent light) and casting no shadow. Use this
+        /// wherever Voss appears as projected light, so his identity never changes with the medium.
+        /// </summary>
+        public static GameObject BuildProjection(Transform parent, string name, Vector3 pos, Material projectionMaterial)
+        {
+            var g = Build(parent, name, pos);
+            foreach (var r in g.GetComponentsInChildren<Renderer>())
+            {
+                r.sharedMaterial = projectionMaterial;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = false;
+            }
+            return g;
+        }
     }
 }
