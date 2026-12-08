@@ -38,9 +38,8 @@ namespace Voss.EditorTools
             K.Wall(root, "Foyer_W", false, -3f, -26f, -22f, 3.5f, K.Mats.Wall);
             K.Wall(root, "Foyer_E", false, 3f, -26f, -22f, 3.5f, K.Mats.Wall);
             K.Wall(root, "Foyer_S", true, -26f, -3f, 3f, 3.5f, K.Mats.Wall);
-            var poster = K.Group(root, "OldPoster", new Vector3(-2.83f, 1.8f, -24f)).transform;
-            K.Box(poster, "Sheet", Vector3.zero, new Vector3(0.02f, 1.4f, 1f), K.Mats.Velvet, false);
-            K.Text3D(poster, "Text", "E. VOSS\n\nTHE\nIMPOSSIBLE\nEXIT\n\nONE NIGHT ONLY", new Vector3(0.02f, 0f, 0f), Vector3.right, 0.09f, new Color(0.7f, 0.55f, 0.3f), TextAnchor.MiddleCenter, FontStyle.Bold, 48);
+            K.Poster(root, "OldPoster", "E. VOSS\n\nTHE\nIMPOSSIBLE\nEXIT\n\nONE NIGHT ONLY", new Vector3(-2.83f, 1.8f, -24f), Vector3.right,
+                new Vector2(1.0f, 1.45f), new Color(0.7f, 0.55f, 0.3f), K.Mats.Velvet);
             foreach (float x in new[] { -2.85f, 2.85f })
             {
                 var sconce = K.PointLight(root, "FoyerSconce", new Vector3(x * 0.95f, 2.6f, -22.8f), new Color(1f, 0.7f, 0.42f), 0.7f, 5f);
@@ -63,9 +62,9 @@ namespace Voss.EditorTools
             ghostLight.gameObject.AddComponent<LightFlicker>().Configure(0.06f, new Vector2(8f, 16f), 0.15f);
             K.PointLight(root, "Moonlight", new Vector3(0f, 9f, -9f), new Color(0.55f, 0.65f, 1f), 0.35f, 22f);
 
-            // The hidden stage lift.
-            var car = BuildLift(root, new Vector3(5.5f, 1f, 6.5f), out var gate, out var liftZone);
-            var spot = K.SpotLight(root, "LiftSpot", new Vector3(5.5f, 8.2f, 1.6f), new Vector3(5.5f, 1.6f, 6.5f), new Color(0.88f, 0.94f, 1f), 26f, 14f, 26f);
+            // The hidden stage door at the back of the stage, the way down to the laboratory.
+            var stageDoor = BuildStageDoor(root, new Vector3(5.5f, 1f, 11.55f), out var doorZone);
+            var spot = K.SpotLight(root, "StageDoorSpot", new Vector3(5.5f, 8.2f, 5.6f), new Vector3(5.5f, 1.8f, 11.6f), new Color(0.88f, 0.94f, 1f), 26f, 14f, 26f);
 
             K.Dust(root, "Dust", new Vector3(0f, 4f, -5f), new Vector3(24f, 7f, 24f), 20f, new Color(0.9f, 0.9f, 0.95f, 0.2f));
 
@@ -73,8 +72,8 @@ namespace Voss.EditorTools
             var steps = K.Group(root, "FootstepsOnStage", new Vector3(-5f, 1.6f, 7f));
 
             var player = K.Player(root, new Vector3(0f, 0f, -24.6f), 0f);
-            root.gameObject.AddComponent<TheatreArrivalSequence>().Configure(left, right, inside, liftZone, spot, steps.transform,
-                car, gate, new Vector3(-1.85f, 0f, 0f), player.GetComponent<FirstPersonController>());
+            root.gameObject.AddComponent<TheatreArrivalSequence>().Configure(left, right, inside, doorZone, spot, steps.transform,
+                stageDoor, player.GetComponent<FirstPersonController>());
             root.gameObject.AddComponent<GameRestartController>();
         }
 
@@ -91,48 +90,30 @@ namespace Voss.EditorTools
             return pivot;
         }
 
-        /// <summary>Open-sided cage lift standing on the stage; its gate starts slid open beside it.</summary>
-        private static Transform BuildLift(Transform parent, Vector3 at, out Transform gate, out PlayerTriggerZone zone)
+        /// <summary>
+        /// A steel door in the back wall of the stage, standing proud of the velvet. Its leaf swings out
+        /// toward the house; behind it is only darkness and a red lamp. Returns the hinged leaf.
+        /// </summary>
+        private static Transform BuildStageDoor(Transform parent, Vector3 at, out PlayerTriggerZone zone)
         {
-            var car = K.Group(parent, "StageLift", at).transform;
-            K.Box(car, "Floor", new Vector3(0f, 0.04f, 0f), new Vector3(2f, 0.08f, 2f), K.Mats.Steel);
-            foreach (float x in new[] { -0.96f, 0.96f })
-                foreach (float z in new[] { -0.96f, 0.96f })
-                    K.Box(car, "Post", new Vector3(x, 1.35f, z), new Vector3(0.08f, 2.7f, 0.08f), K.Mats.Rust);
-            for (int i = 0; i < 12; i++)
-            {
-                float u = -0.88f + i * 0.16f;
-                K.Box(car, "BarBack", new Vector3(u, 1.35f, 0.96f), new Vector3(0.025f, 2.6f, 0.025f), K.Mats.BlackMetal, false);
-                K.Box(car, "BarL", new Vector3(-0.96f, 1.35f, u), new Vector3(0.025f, 2.6f, 0.025f), K.Mats.BlackMetal, false);
-                K.Box(car, "BarR", new Vector3(0.96f, 1.35f, u), new Vector3(0.025f, 2.6f, 0.025f), K.Mats.BlackMetal, false);
-            }
-            foreach (float y in new[] { 0.1f, 1.1f, 2.65f })
-            {
-                K.Box(car, "RailBack", new Vector3(0f, y, 0.96f), new Vector3(2f, 0.05f, 0.05f), K.Mats.Rust, false);
-                K.Box(car, "RailL", new Vector3(-0.96f, y, 0f), new Vector3(0.05f, 0.05f, 2f), K.Mats.Rust, false);
-                K.Box(car, "RailR", new Vector3(0.96f, y, 0f), new Vector3(0.05f, 0.05f, 2f), K.Mats.Rust, false);
-            }
-            // Invisible walls so nobody squeezes between the bars.
-            foreach (var (c, s) in new[] { (new Vector3(-0.97f, 1.35f, 0f), new Vector3(0.05f, 2.6f, 2f)), (new Vector3(0.97f, 1.35f, 0f), new Vector3(0.05f, 2.6f, 2f)), (new Vector3(0f, 1.35f, 0.97f), new Vector3(2f, 2.6f, 0.05f)) })
-                K.Group(car, "CageWall", c).AddComponent<BoxCollider>().size = s;
-            K.Box(car, "Roof", new Vector3(0f, 2.75f, 0f), new Vector3(2.1f, 0.1f, 2.1f), K.Mats.Rust, false);
-            foreach (float x in new[] { -0.5f, 0.5f })
-                K.Box(car, "Cable", new Vector3(x, 6.2f, 0f), new Vector3(0.03f, 6.8f, 0.03f), K.Mats.Steel, false);
-            var plate = K.Group(car, "LiftPlate", new Vector3(0f, 2.62f, -1.0f)).transform;
-            K.Box(plate, "Plate", Vector3.zero, new Vector3(0.9f, 0.18f, 0.03f), K.Mats.Brass, false);
-            K.Text3D(plate, "Text", "STAGE LIFT", new Vector3(0f, 0f, -0.02f), Vector3.back, 0.1f, new Color(0.08f, 0.06f, 0.04f), TextAnchor.MiddleCenter, FontStyle.Bold, 48);
-            K.Box(car, "ControlBox", new Vector3(-0.8f, 1.3f, 0.75f), new Vector3(0.18f, 0.3f, 0.12f), K.Mats.DoorPaint, false);
-            K.Prim(car, "CallLamp", PrimitiveType.Sphere, new Vector3(-0.8f, 1.5f, 0.68f), Vector3.one * 0.06f, K.Mats.SignRed, false);
+            var d = K.Group(parent, "StageDoor", at).transform;
+            K.Box(d, "Passage", new Vector3(0f, 1.5f, 0.29f), new Vector3(2f, 3f, 0.02f), K.Mats.Silhouette, false);
+            foreach (float x in new[] { -1.1f, 1.1f })
+                K.Box(d, "Frame", new Vector3(x, 1.6f, 0.15f), new Vector3(0.2f, 3.3f, 0.3f), K.Mats.Brass, false);
+            K.Box(d, "Lintel", new Vector3(0f, 3.2f, 0.15f), new Vector3(2.4f, 0.2f, 0.3f), K.Mats.Brass, false);
+            var plate = K.Group(d, "Plate", new Vector3(0f, 3.65f, 0.05f)).transform;
+            K.Box(plate, "Body", Vector3.zero, new Vector3(1.8f, 0.4f, 0.04f), K.Mats.BlackMetal, false);
+            K.Text3D(plate, "Text", "LABORATORY 7314", new Vector3(0f, 0f, -0.03f), Vector3.back, 0.14f, new Color(0.78f, 0.62f, 0.32f), TextAnchor.MiddleCenter, FontStyle.Bold, 48);
+            K.Prim(d, "RedLamp", PrimitiveType.Sphere, new Vector3(0f, 3.05f, 0.05f), new Vector3(0.14f, 0.18f, 0.14f), K.Mats.SignRed, false);
+            K.PointLight(d, "RedLight", new Vector3(0f, 2.4f, 0.1f), new Color(1f, 0.12f, 0.08f), 0.8f, 4f);
 
-            // Front gate, starting slid out to the right of the cage.
-            gate = K.Group(car, "Gate", new Vector3(1.85f, 0f, -0.98f)).transform;
-            for (int i = 0; i < 12; i++)
-                K.Box(gate, "Bar", new Vector3(-0.88f + i * 0.16f, 1.3f, 0f), new Vector3(0.025f, 2.5f, 0.025f), K.Mats.BlackMetal, false);
-            foreach (float y in new[] { 0.1f, 1.3f, 2.5f })
-                K.Box(gate, "Rail", new Vector3(0f, y, 0f), new Vector3(1.9f, 0.05f, 0.04f), K.Mats.Rust, false);
+            var leaf = K.Group(d, "Leaf", new Vector3(-1f, 0f, 0.1f)).transform;
+            K.Box(leaf, "Slab", new Vector3(1f, 1.5f, 0f), new Vector3(2f, 3f, 0.12f), K.Mats.DoorPaint);
+            K.Box(leaf, "KickPlate", new Vector3(1f, 0.2f, -0.02f), new Vector3(1.9f, 0.32f, 0.14f), K.Mats.Steel, false);
+            K.Box(leaf, "Handle", new Vector3(1.75f, 1.2f, -0.1f), new Vector3(0.05f, 0.4f, 0.05f), K.Mats.Steel, false);
 
-            zone = K.TriggerBox(car, "LiftZone", new Vector3(0f, 1.2f, 0.1f), new Vector3(1.4f, 2.2f, 1.4f)).gameObject.AddComponent<PlayerTriggerZone>();
-            return car;
+            zone = K.TriggerBox(d, "StageDoorZone", new Vector3(0f, 1.2f, -0.1f), new Vector3(1.2f, 2.4f, 1.2f)).gameObject.AddComponent<PlayerTriggerZone>();
+            return leaf;
         }
     }
 }

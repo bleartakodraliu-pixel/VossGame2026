@@ -92,14 +92,8 @@ namespace Voss.EditorTools
             Vent(rooms[2], new Vector3(-4.03f, 3.9f, 22f), Vector3.right);
 
             // -------------------------------------------------------- signage
-            Sign(hall, "Sign_Silence", new Vector3(6.8f, 1.7f, -6.83f), Vector3.forward, "SUBJECTS MUST\nREMAIN SILENT", new Vector2(0.9f, 0.45f), K.Mats.WhitePanel, Red);
-            for (int i = 0; i < 3; i++)
-                Sign(hall, "Sign_Chamber0" + (i + 1), new Vector3(rooms[i].position.x, 4.18f, 6.83f), Vector3.back, "TEST CHAMBER 0" + (i + 1), new Vector2(1.4f, 0.22f), K.Mats.WhitePanel, SignInk);
-            Sign(hall, "Sign_Level", new Vector3(0f, 3.35f, -6.83f), Vector3.forward, "B3", new Vector2(0.45f, 0.24f), K.Mats.Silhouette, new Color(1f, 0.15f, 0.1f));
-            Sign(rooms[0], "Sign_Chamber", new Vector3(0f, 3.65f, 11.17f), Vector3.forward, "CHAMBER 01 - PERCEPTION", new Vector2(2.2f, 0.25f), K.Mats.Gold, SignInk);
-            Sign(rooms[1], "Sign_Chamber", new Vector3(0f, 3.65f, 11.17f), Vector3.forward, "CHAMBER 02 - REASON", new Vector2(2.0f, 0.25f), K.Mats.WhitePanel, SignInk);
-            Sign(rooms[1], "Sign_Recorded", new Vector3(4.03f, 2.4f, 19f), Vector3.left, "ALL ANSWERS\nARE RECORDED", new Vector2(0.9f, 0.4f), K.Mats.WhitePanel, Red);
-            Sign(rooms[2], "Sign_Chamber", new Vector3(0f, 3.65f, 11.17f), Vector3.forward, "CHAMBER 03 - MEMORY", new Vector2(2.0f, 0.25f), K.Mats.WhitePanel, SignInk);
+            K.Poster(hall, "Poster_Silence", "SUBJECTS MUST\nREMAIN SILENT", new Vector3(6.8f, 1.7f, -6.83f), Vector3.forward, new Vector2(0.95f, 0.7f), Red, K.Mats.WhitePanel);
+            K.Poster(rooms[1], "Poster_Recorded", "ALL ANSWERS\nARE RECORDED", new Vector3(4.03f, 2.4f, 19f), Vector3.left, new Vector2(0.95f, 0.7f), Red, K.Mats.WhitePanel);
             K.Text3D(rooms[2], "Scrawl", "YOU HAVE BEEN\nHERE BEFORE", new Vector3(-4.02f, 2.45f, 17.6f), Vector3.right, 0.13f, new Color(0.42f, 0.04f, 0.03f), TextAnchor.MiddleCenter, FontStyle.Italic);
 
             // ------------------------------------------------ hazard thresholds

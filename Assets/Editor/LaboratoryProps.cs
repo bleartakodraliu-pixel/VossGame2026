@@ -242,7 +242,7 @@ namespace Voss.EditorTools
         private static GameObject IllusionPanel(Transform parent, string name, Vector3 pos, string caption, string note)
         {
             var go = K.Group(parent, name, pos);
-            K.Text3D(parent, name + "_Caption", caption, pos + new Vector3(0f, 0.7f, 0.02f), Vector3.forward, 0.07f, Pale, TextAnchor.MiddleCenter, FontStyle.Bold, 48);
+            K.Poster(parent, name + "_Caption", caption, pos + new Vector3(0f, 0.78f, 0.02f), Vector3.forward, new Vector2(1.5f, 0.2f), Ink, K.Mats.OldPaper);
             var col = go.AddComponent<BoxCollider>();
             col.size = new Vector3(1.6f, 1.1f, 0.1f);
             var insp = go.AddComponent<InspectableObject>();

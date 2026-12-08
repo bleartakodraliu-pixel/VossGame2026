@@ -44,7 +44,7 @@ namespace Voss.Player
             if (inspection.IsInspecting)
             {
                 SetTarget(null, null);
-                ui.SetPrompt("Rotate: drag mouse      Back: ESC / right click");
+                ui.SetPrompt("Back: ESC / right click");
                 if (VossInput.BackPressed()) inspection.EndInspection();
                 return;
             }

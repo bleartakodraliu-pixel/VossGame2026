@@ -33,10 +33,12 @@ namespace Voss.EditorTools
             K.Box(root, "SideExitClosed", new Vector3(14f, 1.5f, -19f), new Vector3(0.3f, 3f, 2f), K.Mats.BlackMetal);
             K.PointLight(root, "ExitLight", new Vector3(13.4f, 3f, -19f), new Color(1f, 0.3f, 0.2f), 0.4f, 4f);
 
-            // Player where the menu camera stood, eyes on the table.
-            var view = MainMenuBuilder.ViewPoint;
-            var interactor = K.Player(root, new Vector3(view.x, 0f, view.z), 18f);
-            interactor.GetComponentInChildren<Camera>().transform.localRotation = Quaternion.Euler(22f, 0f, 0f);
+            // The envelope has a room of its own, with a clear doorway onto the house.
+            BuildEnvelopeRoom(root);
+
+            // The player starts just inside the doorway, facing the table in the middle of the room.
+            var interactor = K.Player(root, new Vector3(-1.2f, 0f, -3.3f), 180f);
+            interactor.GetComponentInChildren<Camera>().transform.localRotation = Quaternion.Euler(18f, 0f, 0f);
             var player = interactor.GetComponent<FirstPersonController>();
 
             var manager = root.gameObject.AddComponent<IntroductionManager>();
@@ -65,6 +67,33 @@ namespace Voss.EditorTools
 
             manager.Configure(player, new List<Light> { alarmLight, stairs }, new List<GameObject> { alarm, hum });
             root.gameObject.AddComponent<GameRestartController>();
+        }
+
+        /// <summary>
+        /// A small, warm room around the table: the envelope waits at its centre under a lamp, and the only
+        /// way in or out is a wide doorway in the north wall, toward the stage.
+        /// </summary>
+        private static void BuildEnvelopeRoom(Transform root)
+        {
+            var r = K.Group(root, "EnvelopeRoom").transform;
+            const float h = 3.4f;
+            K.FloorAndCeiling(r, "Room", new Vector2(-4.2f, -7.8f), new Vector2(1.8f, -2.2f), h, K.Mats.Wood, K.Mats.Ceiling);
+            K.Wall(r, "Room_S", true, -7.8f, -4.2f, 1.8f, h, K.Mats.Velvet);
+            K.Wall(r, "Room_W", false, -4.2f, -7.8f, -2.2f, h, K.Mats.Velvet);
+            K.Wall(r, "Room_E", false, 1.8f, -7.8f, -2.2f, h, K.Mats.Velvet);
+            K.Wall(r, "Room_N", true, -2.2f, -4.2f, 1.8f, h, K.Mats.Velvet, -1.2f, 2.4f, 2.8f);
+
+            // Doorway frame, wainscot and a rug under the table.
+            foreach (float x in new[] { -2.5f, 0.1f })
+                K.Box(r, "DoorPost", new Vector3(x, 1.45f, -2.2f), new Vector3(0.18f, 2.9f, 0.4f), K.Mats.Brass, false);
+            K.Box(r, "DoorLintel", new Vector3(-1.2f, 2.9f, -2.2f), new Vector3(2.78f, 0.18f, 0.4f), K.Mats.Brass, false);
+            K.Box(r, "Wainscot_S", new Vector3(-1.2f, 0.5f, -7.65f), new Vector3(5.9f, 1f, 0.06f), K.Mats.OldWood, false);
+            K.Box(r, "Wainscot_W", new Vector3(-4.05f, 0.5f, -5f), new Vector3(0.06f, 1f, 5.5f), K.Mats.OldWood, false);
+            K.Box(r, "Wainscot_E", new Vector3(1.65f, 0.5f, -5f), new Vector3(0.06f, 1f, 5.5f), K.Mats.OldWood, false);
+            K.Prim(r, "Rug", PrimitiveType.Cylinder, new Vector3(-1.22f, 0.012f, -4.76f), new Vector3(2.8f, 0.012f, 2.8f), K.Mats.Velvet, false);
+
+            var lamp = K.PointLight(r, "RoomLamp", new Vector3(-1.2f, 2.9f, -4.8f), new Color(1f, 0.78f, 0.5f), 1.3f, 6.5f);
+            lamp.gameObject.AddComponent<LightFlicker>().Configure(0.05f, new Vector2(8f, 16f), 0.1f);
         }
 
         /// <summary>Turns the menu's envelope into one that opens: a hinged flap carrying the seal, a letter and the ticket inside.</summary>
