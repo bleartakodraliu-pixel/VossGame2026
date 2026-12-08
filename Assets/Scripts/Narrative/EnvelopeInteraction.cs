@@ -9,10 +9,11 @@ using Voss.UI;
 namespace Voss.Narrative
 {
     /// <summary>
-    /// The black envelope on the table, the first thing that matters. It catches the eye without
-    /// markers: a warm pool of light, a seal that glints when you are near, a soft glow while you look
-    /// at it. "Press E to inspect": the view moves in, the seal breaks, the flap opens, the letter and
-    /// ticket 7314 slide out, and the letter can be read until the player takes it. Happens once.
+    /// The black envelope on the table, the first thing that matters. A warm pool of light falls on it
+    /// and nothing about the objects themselves changes colour when looked at. "Open envelope": the view
+    /// moves in, the seal breaks, the flap opens and the letter and ticket 7314 slide out. Then the
+    /// letter lies on the table and is read with its own "Read letter" interaction, as long as the player
+    /// likes, until it is taken. Happens once.
     /// </summary>
     public class EnvelopeInteraction : MonoBehaviour, IInteractable
     {
@@ -26,9 +27,7 @@ namespace Voss.Narrative
 
         private bool busy;
         private bool done;
-        private Material bodyMat;
-        private Material sealMat;
-        private PlayerInteractor interactor;
+        private bool awaitingRead;
         private Vector3 ticketRestPos;
         private Quaternion ticketRestRot;
 
@@ -46,9 +45,6 @@ namespace Voss.Narrative
 
         private void Start()
         {
-            interactor = FindAnyObjectByType<PlayerInteractor>();
-            if (body != null) { bodyMat = body.material; bodyMat.EnableKeyword("_EMISSION"); }
-            if (seal != null) { sealMat = seal.material; sealMat.EnableKeyword("_EMISSION"); }
             if (glow != null) glow.intensity = 0f;
             if (letter != null) letter.gameObject.SetActive(false);
             if (ticket != null)
@@ -64,45 +60,20 @@ namespace Voss.Narrative
             if (gm != null && gm.Evidence.Has(EvidenceIds.Letter)) RestoreTaken();
         }
 
-        public string GetInteractionPrompt() => done || busy ? string.Empty : "Press E to inspect";
+        public string GetInteractionPrompt() => done || busy ? string.Empty : awaitingRead ? "Read letter" : "Open envelope";
         public bool CanInteract() => !done && !busy;
 
         public void Interact(PlayerInteractor player)
         {
             if (done || busy) return;
-            StartCoroutine(InspectRoutine(player));
-        }
-
-        private void Update()
-        {
-            if (done) { SetGlow(0f, 0f); return; }
-            bool looked = interactor != null && ReferenceEquals(interactor.CurrentTarget, this);
-            float near = 0f;
-            var cam = Camera.main;
-            if (cam != null)
-            {
-                float d = Vector3.Distance(cam.transform.position, transform.position);
-                near = Mathf.Clamp01((3.5f - d) / 1.5f);
-            }
-            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 2.2f);
-            SetGlow(looked ? 1f : 0f, near * pulse);
-        }
-
-        private float glowLevel;
-
-        private void SetGlow(float looked, float sealGlint)
-        {
-            glowLevel = Mathf.MoveTowards(glowLevel, looked, Time.deltaTime * 3f);
-            if (bodyMat != null) bodyMat.SetColor("_EmissionColor", new Color(0.35f, 0.22f, 0.1f) * glowLevel * 0.35f);
-            if (sealMat != null) sealMat.SetColor("_EmissionColor", new Color(0.8f, 0.08f, 0.05f) * (0.15f + 0.6f * sealGlint + 0.6f * glowLevel));
-            if (glow != null) glow.intensity = glowLevel * 0.9f;
+            if (awaitingRead) StartCoroutine(ReadRoutine());
+            else StartCoroutine(InspectRoutine(player));
         }
 
         private IEnumerator InspectRoutine(PlayerInteractor player)
         {
             busy = true;
             var gm = GameManager.Instance;
-            var ui = UIManager.Instance;
             var fps = player != null ? player.Controller : null;
             if (fps != null) fps.SetControlLocked(true);
             var cam = player != null ? player.ViewCamera.transform : Camera.main.transform;
@@ -154,25 +125,36 @@ namespace Voss.Narrative
             }
             yield return new WaitForSeconds(0.4f);
 
-            // 4. Read, for as long as you like.
-            bool taken = false;
-            if (ui != null) ui.Letter.Open(EvidenceManager.LetterText, () => taken = true);
-            else taken = true;
-            while (!taken) yield return null;
-
-            // 5. Into the pocket: the letter and the ticket go to the evidence.
-            gm?.Evidence.Discover(EvidenceIds.Ticket);
-            gm?.Evidence.Discover(EvidenceIds.Letter);
-            if (letter != null) letter.gameObject.SetActive(false);
-            if (ticket != null) ticket.gameObject.SetActive(false);
-            gm?.Subtitles.Show("Added to evidence. (TAB to review)", 3f);
-
+            // 4. Step back: the letter and ticket now lie on the table, waiting to be read.
             Vector3 backPos = cam.parent != null ? cam.parent.TransformPoint(camLocalPos) : camLocalPos;
             Quaternion backRot = cam.parent != null ? cam.parent.rotation * camLocalRot : camLocalRot;
             yield return MoveCamera(cam, cam.position, cam.rotation, backPos, backRot, 0.7f);
             cam.localPosition = camLocalPos;
             cam.localRotation = camLocalRot;
             if (fps != null) fps.SetControlLocked(false);
+
+            awaitingRead = true;
+            busy = false;
+        }
+
+        private IEnumerator ReadRoutine()
+        {
+            busy = true;
+            var gm = GameManager.Instance;
+            var ui = UIManager.Instance;
+
+            // Read, for as long as you like.
+            bool taken = false;
+            if (ui != null) ui.Letter.Open(EvidenceManager.LetterText, () => taken = true);
+            else taken = true;
+            while (!taken) yield return null;
+
+            // Into the pocket: the letter and the ticket go to the evidence.
+            gm?.Evidence.Discover(EvidenceIds.Ticket);
+            gm?.Evidence.Discover(EvidenceIds.Letter);
+            if (letter != null) letter.gameObject.SetActive(false);
+            if (ticket != null) ticket.gameObject.SetActive(false);
+            gm?.Subtitles.Show("Added to evidence. (TAB to review)", 3f);
 
             done = true;
             busy = false;

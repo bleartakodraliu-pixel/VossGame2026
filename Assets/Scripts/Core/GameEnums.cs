@@ -41,7 +41,7 @@ namespace Voss.Core
         public const string Introduction = "VossIntroduction";    // playable theatre: envelope, letter, laboratory door
         public const string Prologue = "00b_Prologue";            // the vanishing, seen from the audience
         public const string Invitation = "01_Invitation";
-        public const string Arrival = "01b_TheatreArrival";       // the abandoned theatre and its hidden elevator
+        public const string Arrival = "01b_TheatreArrival";       // the abandoned theatre and its hidden stage door
         public const string Laboratory = "02_VossLaboratory";
         public const string Theatre = "03_EmptyTheatre";
     }

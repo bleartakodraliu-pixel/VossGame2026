@@ -14,7 +14,7 @@ using K = Voss.EditorTools.VossBuildKit;
 namespace Voss.EditorTools
 {
     /// <summary>
-    /// 02_VossLaboratory as a hub: the Main Hall (elevator, experiment terminal, observation window)
+    /// 02_VossLaboratory as a hub: the Main Hall (entry passage, experiment terminal, observation window)
     /// with three chamber doors side by side on its north wall - PERCEPTION, REASON, MEMORY - each
     /// opening onto its own corridor and sealed room. The doors unlock one by one as the player comes
     /// back to the hall after each test. After MEMORY, a section of the hall's west wall rises: behind
@@ -77,7 +77,7 @@ namespace Voss.EditorTools
             puzzleManager.Configure(perception, reason, memoryPuzzle);
 
             var reveal = managers.AddComponent<FinalRevealController>();
-            var player = K.Player(root, new Vector3(0f, 0f, -8.6f), 0f);
+            var player = K.Player(root, new Vector3(0f, 0f, -10.6f), 0f);
             reveal.Configure(projectorLight, chamberProjection, chamber, finalLights, video, player.GetComponent<Voss.Player.FirstPersonController>());
             finalQuestion.Configure(reveal, video, finalQuestion.GetComponentInChildren<TextMesh>());
 
@@ -224,7 +224,7 @@ namespace Voss.EditorTools
             var hall = K.Group(root, "Entrance").transform;
             var wall = K.Mats.Cracked;
             K.FloorAndCeiling(hall, "Hall", new Vector2(-16f, -7f), new Vector2(16f, 7f), H, K.Mats.WetFloor, K.Mats.ConcreteCeiling);
-            // South wall with elevator gap
+            // South wall with the entrance gap
             K.Wall(hall, "Wall_South", true, -7f, -16f, 16f, H, wall, 0f, 3f, 3f);
             // North wall: the three chamber doors, all visible from the hall
             K.WallWithGaps(hall, "Wall_North", true, 7f, -16f, 16f, H, wall,
@@ -249,13 +249,18 @@ namespace Voss.EditorTools
             foreach (float cx in new[] { -15f, -5f, 5f, 15f })
                 K.SurfaceBox(hall, "Column_N", new Vector3(cx, H * 0.5f, 6.75f), new Vector3(0.4f, H, 0.4f), K.Mats.Cracked);
 
-            // Elevator car
-            var elev = K.Group(hall, "Elevator").transform;
-            K.FloorAndCeiling(elev, "Elevator", new Vector2(-1.5f, -10f), new Vector2(1.5f, -7f), 3f, K.Mats.BlackMetal, K.Mats.BlackMetal);
-            K.Wall(elev, "Elevator_Back", true, -10f, -1.5f, 1.5f, 3f, K.Mats.BlackMetal);
-            K.Wall(elev, "Elevator_W", false, -1.5f, -10f, -7f, 3f, K.Mats.BlackMetal);
-            K.Wall(elev, "Elevator_E", false, 1.5f, -10f, -7f, 3f, K.Mats.BlackMetal);
-            K.Box(elev, "ElevatorLamp", new Vector3(0f, 2.9f, -8.5f), new Vector3(0.6f, 0.05f, 0.6f), K.Mats.SignRed, false);
+            // Entry passage: the way in from the theatre, a short concrete corridor ending in a welded service door.
+            var passage = K.Group(hall, "EntryPassage").transform;
+            K.FloorAndCeiling(passage, "Passage", new Vector2(-1.5f, -14f), new Vector2(1.5f, -7f), 3f, K.Mats.WetFloor, K.Mats.ConcreteCeiling);
+            K.Wall(passage, "Passage_Back", true, -14f, -1.5f, 1.5f, 3f, K.Mats.Cracked);
+            K.Wall(passage, "Passage_W", false, -1.5f, -14f, -7f, 3f, K.Mats.Cracked);
+            K.Wall(passage, "Passage_E", false, 1.5f, -14f, -7f, 3f, K.Mats.Cracked);
+            K.Box(passage, "PassageLamp", new Vector3(0f, 2.9f, -10.5f), new Vector3(0.6f, 0.05f, 0.25f), K.Mats.SignRed, false);
+            // Welded service door at the far end, and steel posts framing the entrance doors.
+            K.Box(passage, "ServiceDoor", new Vector3(0f, 1.4f, -13.8f), new Vector3(1.6f, 2.8f, 0.12f), K.Mats.Rust, false);
+            K.Box(passage, "ServiceWeld", new Vector3(0f, 1.4f, -13.72f), new Vector3(1.7f, 0.08f, 0.06f), K.Mats.BlackMetal, false);
+            foreach (float x in new[] { -1.55f, 1.55f })
+                K.Box(passage, "EntranceFrame", new Vector3(x, 1.5f, -7f), new Vector3(0.2f, 3f, 0.4f), K.Mats.Steel, false);
         }
 
         /// <summary>The three chambers, each behind its own door and corridor, sealed off from the others.</summary>
@@ -305,7 +310,7 @@ namespace Voss.EditorTools
                 K.PointLight(g, "HallLight_E", new Vector3(8f, 4.3f, 0f), Cold, 1.3f, 13f),
                 K.PointLight(g, "HallLight_S", new Vector3(0f, 4.3f, -4f), Cold, 1.0f, 11f),
                 K.PointLight(g, "HallLight_N", new Vector3(0f, 4.3f, 4f), Cold, 1.0f, 11f),
-                K.PointLight(g, "ElevatorLight", new Vector3(0f, 2.7f, -8.5f), new Color(1f, 0.85f, 0.65f), 0.9f, 5f),
+                K.PointLight(g, "EntryLight", new Vector3(0f, 2.7f, -9.5f), new Color(1f, 0.85f, 0.65f), 0.9f, 5f),
             };
             var red = new Color(1f, 0.12f, 0.08f);
             emergency = new List<Light>
@@ -322,15 +327,15 @@ namespace Voss.EditorTools
         private static LabEntranceSequence BuildEntrance(List<Light> hallLights, List<Light> emergencyLights)
         {
             var hall = root.Find("Entrance");
-            var elev = hall.Find("Elevator");
+            var passage = hall.Find("EntryPassage");
 
-            // Elevator doors on pivots so the sequence can slide them by a plain offset.
-            var leftPivot = K.Group(elev, "ElevatorDoorLeft", new Vector3(-0.75f, 1.5f, -7f));
-            K.Box(leftPivot.transform, "Panel", Vector3.zero, new Vector3(1.5f, 3f, 0.15f), K.Mats.Steel);
-            var rightPivot = K.Group(elev, "ElevatorDoorRight", new Vector3(0.75f, 1.5f, -7f));
-            K.Box(rightPivot.transform, "Panel", Vector3.zero, new Vector3(1.5f, 3f, 0.15f), K.Mats.Steel);
+            // Entrance doors on pivots so the sequence can slide them by a plain offset.
+            var leftPivot = K.Group(passage, "EntranceDoorLeft", new Vector3(-0.75f, 1.5f, -7f));
+            K.Box(leftPivot.transform, "Panel", Vector3.zero, new Vector3(1.5f, 3f, 0.15f), K.Mats.DoorPaint);
+            var rightPivot = K.Group(passage, "EntranceDoorRight", new Vector3(0.75f, 1.5f, -7f));
+            K.Box(rightPivot.transform, "Panel", Vector3.zero, new Vector3(1.5f, 3f, 0.15f), K.Mats.DoorPaint);
 
-            var zone = K.TriggerBox(hall, "ExitElevatorZone", new Vector3(0f, 1.2f, -4.8f), new Vector3(3.5f, 2.4f, 2.2f)).gameObject.AddComponent<PlayerTriggerZone>();
+            var zone = K.TriggerBox(hall, "ExitEntranceZone", new Vector3(0f, 1.2f, -4.8f), new Vector3(3.5f, 2.4f, 2.2f)).gameObject.AddComponent<PlayerTriggerZone>();
 
             // Experiment terminal: large monitor on the south wall.
             var monitor = K.Box(hall, "ExperimentTerminal", new Vector3(4.2f, 2.4f, -6.82f), new Vector3(3.4f, 1.9f, 0.16f), K.Mats.Screen);
@@ -364,6 +369,7 @@ namespace Voss.EditorTools
                 var grp = rooms[i];
                 var door = MakeDoor(grp, "Door_" + RoomNames[i], new Vector3(0f, 0f, 7f), RoomNames[i], true);
                 door.Configure(door.transform.Find("Panel"), flags[i], lockedMsgs[i], true, releases[i], i > 0, RoomNames[i]);
+                door.SetSwing(new Vector3(-1f, 0f, 0f), -90f); // hinged on the left jamb, opens into the corridor
 
                 var sealZone = K.TriggerBox(grp, "SealTrigger", new Vector3(0f, 1.2f, 10f), new Vector3(2.2f, 2.4f, 1.6f));
                 sealZone.gameObject.AddComponent<DoorSealTrigger>().Bind(door);
@@ -386,6 +392,10 @@ namespace Voss.EditorTools
             K.Box(mover.transform, "KickPlate", new Vector3(0f, 0.2f, 0f), new Vector3(1.9f, 0.32f, 0.27f), K.Mats.Steel, false);
             K.Box(mover.transform, "PushBar", new Vector3(0f, 1.05f, -0.17f), new Vector3(1.3f, 0.05f, 0.06f), K.Mats.Steel, false);
             K.Box(mover.transform, "PushBarBack", new Vector3(0f, 1.05f, 0.17f), new Vector3(1.3f, 0.05f, 0.06f), K.Mats.Steel, false);
+            // Three hinges on the left edge and a lever handle on the right, like a normal door.
+            foreach (float hy in new[] { 0.4f, 1.5f, 2.6f })
+                K.Prim(mover.transform, "Hinge", PrimitiveType.Cylinder, new Vector3(-1.0f, hy, 0f), new Vector3(0.09f, 0.1f, 0.09f), K.Mats.Brass, false);
+            K.Box(mover.transform, "Lever", new Vector3(0.8f, 1.1f, -0.2f), new Vector3(0.22f, 0.04f, 0.04f), K.Mats.Brass, false);
             if (!string.IsNullOrEmpty(label))
             {
                 if (tallWall)
@@ -705,22 +715,19 @@ namespace Voss.EditorTools
         // ========================================================== silhouette
 
         /// <summary>
-        /// Coming out of PERCEPTION, the player sees him for the first time: a figure in the elevator
+        /// Coming out of PERCEPTION, the player sees him for the first time: a figure in the entrance
         /// mouth across the hall, watching, then walking away. The lamp above fails; writing remains.
         /// </summary>
         private static void BuildSilhouetteEvent(Light lamp)
         {
             var a = K.Group(root, "SilhouetteEvent").transform;
             var fig = K.Group(a, "VossSilhouette", new Vector3(0f, 0f, -6.2f));
-            K.Prim(fig.transform, "Body", PrimitiveType.Capsule, new Vector3(0f, 0.9f, 0f), new Vector3(0.45f, 0.9f, 0.45f), K.Mats.Silhouette, false);
-            K.Prim(fig.transform, "Hat", PrimitiveType.Cylinder, new Vector3(0f, 1.9f, 0f), new Vector3(0.36f, 0.12f, 0.36f), K.Mats.Silhouette, false);
-            K.Prim(fig.transform, "Brim", PrimitiveType.Cylinder, new Vector3(0f, 1.8f, 0f), new Vector3(0.5f, 0.02f, 0.5f), K.Mats.Silhouette, false);
+            VossFigure.Populate(fig.transform);
             var start = K.Group(a, "WalkStart", new Vector3(0f, 0f, -6.2f));
             var end = K.Group(a, "WalkEnd", new Vector3(2.6f, 0f, -6.2f));
-            var writing = K.Text3D(a, "WallWriting", "DID YOU SEE ME?\nOR DID YOU EXPECT TO?", new Vector3(0f, 4.05f, -6.83f), Vector3.forward, 0.16f, new Color(0.6f, 0.08f, 0.06f), TextAnchor.MiddleCenter, FontStyle.Bold);
             var zone = K.TriggerBox(a, "SilhouetteTrigger", new Vector3(RoomOrigin[0].x, 1.2f, 5.4f), new Vector3(2.4f, 2.4f, 1.6f)).gameObject.AddComponent<PlayerTriggerZone>();
             var ev = a.gameObject.AddComponent<VossSilhouetteEvent>();
-            ev.Configure(zone, fig.transform, start.transform, end.transform, writing.gameObject, lamp);
+            ev.Configure(zone, fig.transform, start.transform, end.transform, null, lamp);
         }
 
         // ======================================================= final experiment
@@ -885,7 +892,7 @@ namespace Voss.EditorTools
                 captions[i] = K.Text3D(group.transform, "Caption_" + (i == 0 ? "A" : "B"), "", new Vector3(x + 0.1f, 1.38f, z), Vector3.right, 0.1f, gold, TextAnchor.MiddleCenter, FontStyle.Normal, 48);
                 captions[i].GetComponent<WorldText>().FitWithin(new Vector2(3.4f, 0.42f));
             }
-            K.Text3D(group.transform, "PerformanceTitle", "THE IMPOSSIBLE EXIT — RECONSTRUCTION", new Vector3(x + 0.1f, 4.4f, -2.5f), Vector3.right, 0.17f, gold, TextAnchor.MiddleCenter, FontStyle.Bold, 48);
+            K.Poster(group.transform, "PerformanceTitle", "THE IMPOSSIBLE EXIT\nRECONSTRUCTION", new Vector3(x + 0.1f, 4.4f, -2.5f), Vector3.right, new Vector2(2.6f, 0.8f), new Color(0.1f, 0.08f, 0.06f), K.Mats.OldPaper);
 
             // Diorama far below the lab, rendered only by its two cameras.
             var d = K.Group(root, "PerformanceDiorama", new Vector3(0f, -60f, 0f)).transform;
@@ -898,9 +905,7 @@ namespace Voss.EditorTools
             K.Box(d, "DarkCurtain", new Vector3(-1.8f, 1.6f, -0.3f), new Vector3(2.8f, 3.2f, 0.05f), K.Mats.Silhouette, false);
             var projection = K.Quad(d, "ProjectedSilhouette", new Vector3(0.5f, 1.0f, 0.4f), new Vector2(0.8f, 1.9f), Vector3.forward, K.Mats.Projection);
             var voss = K.Group(d, "VossFigure", new Vector3(-3f, 0f, 0.5f));
-            K.Prim(voss.transform, "Body", PrimitiveType.Capsule, new Vector3(0f, 0.9f, 0f), new Vector3(0.45f, 0.9f, 0.45f), K.Mats.Silhouette, false);
-            K.Prim(voss.transform, "Hat", PrimitiveType.Cylinder, new Vector3(0f, 1.9f, 0f), new Vector3(0.36f, 0.12f, 0.36f), K.Mats.Silhouette, false);
-            K.Prim(voss.transform, "Brim", PrimitiveType.Cylinder, new Vector3(0f, 1.8f, 0f), new Vector3(0.5f, 0.02f, 0.5f), K.Mats.Silhouette, false);
+            VossFigure.Populate(voss.transform);
 
             var stageLights = new List<Light>
             {

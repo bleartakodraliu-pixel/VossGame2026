@@ -24,9 +24,14 @@ namespace Voss.Interaction
         [SerializeField] private GameFlag sealReleaseFlag = GameFlag.None;
         [SerializeField] private bool manualOnly;
         [SerializeField] private string doorLabel = "Door";
+        [SerializeField] private bool swing;
+        [SerializeField] private Vector3 hingeLocal;
+        [SerializeField] private float swingAngle = -90f;
 
         private DoorState state = DoorState.Closed;
         private Vector3 closedPos;
+        private Quaternion closedRot;
+        private float amount;
         private Coroutine motion;
         private bool sealedByRoom;
         private bool manualUnlocked;
@@ -46,10 +51,31 @@ namespace Voss.Interaction
             doorLabel = label;
         }
 
+        /// <summary>Turns this into a hinged door: the panel swings about a vertical axis at hinge (in the panel parent's space).</summary>
+        public void SetSwing(Vector3 hinge, float angleDegrees)
+        {
+            swing = true;
+            hingeLocal = hinge;
+            swingAngle = angleDegrees;
+        }
+
         private void Awake()
         {
             if (panel == null) panel = transform;
             closedPos = panel.localPosition;
+            closedRot = panel.localRotation;
+        }
+
+        private void Apply(float a)
+        {
+            amount = a;
+            if (swing)
+            {
+                var q = Quaternion.Euler(0f, swingAngle * a, 0f);
+                panel.localRotation = q * closedRot;
+                panel.localPosition = hingeLocal + q * (closedPos - hingeLocal);
+            }
+            else panel.localPosition = closedPos + Vector3.up * (openHeight * a);
         }
 
         private void OnEnable()
@@ -138,7 +164,7 @@ namespace Voss.Interaction
             if (state == DoorState.Open || state == DoorState.Opening) return;
             state = DoorState.Opening;
             if (motion != null) StopCoroutine(motion);
-            motion = StartCoroutine(Slide(closedPos + Vector3.up * openHeight, DoorState.Open));
+            motion = StartCoroutine(Slide(1f, DoorState.Open));
             GameManager.Instance?.Audio.PlayAt(SfxId.DoorOpen, transform.position, 0.9f);
             Opened?.Invoke(this);
         }
@@ -147,7 +173,7 @@ namespace Voss.Interaction
         {
             if (state == DoorState.Closed || state == DoorState.Locked) return;
             if (motion != null) StopCoroutine(motion);
-            motion = StartCoroutine(Slide(closedPos, sealDoor ? DoorState.Locked : DoorState.Closed));
+            motion = StartCoroutine(Slide(0f, sealDoor ? DoorState.Locked : DoorState.Closed));
             if (sealDoor)
             {
                 sealedByRoom = true;
@@ -156,17 +182,17 @@ namespace Voss.Interaction
             }
         }
 
-        private IEnumerator Slide(Vector3 target, DoorState endState)
+        private IEnumerator Slide(float target, DoorState endState)
         {
-            Vector3 start = panel.localPosition;
+            float start = amount;
             float t = 0f;
             while (t < openSeconds)
             {
                 t += Time.deltaTime;
-                panel.localPosition = Vector3.Lerp(start, target, Mathf.SmoothStep(0f, 1f, t / openSeconds));
+                Apply(Mathf.Lerp(start, target, Mathf.SmoothStep(0f, 1f, t / openSeconds)));
                 yield return null;
             }
-            panel.localPosition = target;
+            Apply(target);
             state = endState;
             motion = null;
             if (endState != DoorState.Open) RefreshState();

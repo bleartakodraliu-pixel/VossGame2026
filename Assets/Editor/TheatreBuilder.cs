@@ -108,7 +108,6 @@ namespace Voss.EditorTools
             if (!lobbyDoorway)
             {
                 K.Box(root, "LabDoorBehind", new Vector3(0f, 1.5f, -21.8f), new Vector3(2f, 3f, 0.3f), K.Mats.BlackMetal);
-                K.Text3D(root, "LabDoorLabel", "VOSS LABORATORY", new Vector3(0f, 3.4f, -21.6f), Vector3.forward, 0.25f, new Color(0.78f, 0.62f, 0.32f), TextAnchor.MiddleCenter, FontStyle.Bold);
             }
 
             // Stage, with stairs of 20 cm risers so it can be climbed on foot
@@ -148,13 +147,15 @@ namespace Voss.EditorTools
 
             // Silhouette inside the glass
             var sil = K.Group(chamber.transform, "VossSilhouette", new Vector3(0f, 0.06f, 0f));
-            K.Prim(sil.transform, "Body", PrimitiveType.Capsule, new Vector3(0f, 0.9f, 0f), new Vector3(0.45f, 0.9f, 0.45f), K.Mats.Silhouette, false);
-            K.Prim(sil.transform, "Hat", PrimitiveType.Cylinder, new Vector3(0f, 1.9f, 0f), new Vector3(0.36f, 0.12f, 0.36f), K.Mats.Silhouette, false);
-            K.Prim(sil.transform, "Brim", PrimitiveType.Cylinder, new Vector3(0f, 1.8f, 0f), new Vector3(0.5f, 0.02f, 0.5f), K.Mats.Silhouette, false);
-            K.Box(sil.transform, "Hand", new Vector3(0f, 1.3f, -0.72f), new Vector3(0.12f, 0.16f, 0.04f), K.Mats.Silhouette, false);
+            var figure = VossFigure.Build(sil.transform, "Figure", Vector3.zero);
+            figure.transform.localRotation = Quaternion.Euler(0f, 180f, 0f); // faces the audience
+            figure.transform.localScale = Vector3.one * 1.05f;
+
+            BuildAuditoriumDecor(root, lobbyDoorway);
 
             if (seats)
             {
+                // Every seat faces the stage (+z): backrest on the entrance side, armrests either side.
                 var seatGroup = K.Group(root, "Seats").transform;
                 for (float z = -18f; z <= -2f; z += 1.6f)
                 {
@@ -162,8 +163,12 @@ namespace Voss.EditorTools
                     {
                         if (Mathf.Abs(x) < 1.3f) continue; // centre aisle
                         var seat = K.Group(seatGroup, "Seat", new Vector3(x, 0f, z));
-                        K.Box(seat.transform, "Cushion", new Vector3(0f, 0.25f, 0f), new Vector3(0.95f, 0.5f, 0.8f), K.Mats.Velvet);
-                        K.Box(seat.transform, "Back", new Vector3(0f, 0.65f, -0.38f), new Vector3(0.95f, 0.8f, 0.12f), K.Mats.Velvet);
+                        K.Box(seat.transform, "Cushion", new Vector3(0f, 0.42f, 0.05f), new Vector3(0.82f, 0.12f, 0.62f), K.Mats.Velvet);
+                        K.Box(seat.transform, "Base", new Vector3(0f, 0.2f, 0.12f), new Vector3(0.7f, 0.4f, 0.4f), K.Mats.OldWood, false);
+                        var back = K.Box(seat.transform, "Back", new Vector3(0f, 0.82f, -0.3f), new Vector3(0.82f, 0.78f, 0.1f), K.Mats.Velvet);
+                        back.transform.localRotation = Quaternion.Euler(-9f, 0f, 0f);
+                        K.Box(seat.transform, "ArmL", new Vector3(-0.46f, 0.56f, -0.02f), new Vector3(0.07f, 0.54f, 0.56f), K.Mats.OldWood, false);
+                        K.Box(seat.transform, "ArmR", new Vector3(0.46f, 0.56f, -0.02f), new Vector3(0.07f, 0.54f, 0.56f), K.Mats.OldWood, false);
                     }
                 }
             }
@@ -172,6 +177,80 @@ namespace Voss.EditorTools
             house.Silhouette = sil;
             house.Plaque = plaque;
             return house;
+        }
+
+        /// <summary>
+        /// What makes the room read as a real theatre: wood wainscot and pilasters on the side walls,
+        /// two tiers of private boxes, a rear balcony, a red aisle carpet, a coffered ceiling, a chandelier,
+        /// footlights and a brass rail along the orchestra pit.
+        /// </summary>
+        private static void BuildAuditoriumDecor(Transform root, bool lobbyDoorway)
+        {
+            var d = K.Group(root, "TheatreDecor").transform;
+
+            // Red carpet down the centre aisle.
+            K.Box(d, "AisleCarpet", new Vector3(0f, 0.012f, -10f), new Vector3(2.2f, 0.024f, 23.5f), K.Mats.Velvet, false);
+            K.Box(d, "CarpetTrimL", new Vector3(-1.13f, 0.014f, -10f), new Vector3(0.06f, 0.028f, 23.5f), K.Mats.Brass, false);
+            K.Box(d, "CarpetTrimR", new Vector3(1.13f, 0.014f, -10f), new Vector3(0.06f, 0.028f, 23.5f), K.Mats.Brass, false);
+
+            // Side walls: wainscot, pilasters between seat blocks, amber wall lamps.
+            foreach (float side in new[] { -1f, 1f })
+            {
+                float wx = side * 13.8f;
+                K.Box(d, "Wainscot", new Vector3(wx, 0.7f, -8f), new Vector3(0.2f, 1.4f, 19f), K.Mats.OldWood, false);
+                K.Box(d, "WainscotRail", new Vector3(wx, 1.42f, -8f), new Vector3(0.26f, 0.06f, 19f), K.Mats.Brass, false);
+                for (float z = -14.5f; z <= 0f; z += 4.75f)
+                {
+                    K.Box(d, "Pilaster", new Vector3(wx, 4f, z), new Vector3(0.3f, 8f, 0.6f), K.Mats.OldWood, false);
+                    K.Box(d, "PilasterCap", new Vector3(wx, 8.05f, z), new Vector3(0.4f, 0.2f, 0.75f), K.Mats.Brass, false);
+                    K.Box(d, "PilasterBase", new Vector3(wx, 0.15f, z), new Vector3(0.4f, 0.3f, 0.75f), K.Mats.Brass, false);
+                    K.Prim(d, "WallLamp", PrimitiveType.Sphere, new Vector3(wx - side * 0.3f, 2.6f, z + 2.37f), Vector3.one * 0.2f, K.Mats.AmberGlass, false);
+                }
+
+                // Two tiers of private boxes with velvet-fronted balustrades.
+                foreach (float y in new[] { 3.6f, 6.0f })
+                {
+                    K.Box(d, "BoxFloor", new Vector3(side * 13.0f, y, -7f), new Vector3(1.8f, 0.2f, 14f), K.Mats.OldWood, false);
+                    K.Box(d, "BoxFront", new Vector3(side * 12.1f, y + 0.55f, -7f), new Vector3(0.14f, 0.9f, 14f), K.Mats.Velvet, false);
+                    K.Box(d, "BoxRail", new Vector3(side * 12.1f, y + 1.04f, -7f), new Vector3(0.2f, 0.08f, 14f), K.Mats.Brass, false);
+                    for (float z = -13f; z <= -1f; z += 4f)
+                        K.Box(d, "BoxDivider", new Vector3(side * 13.0f, y + 1.1f, z), new Vector3(1.8f, 1.9f, 0.14f), K.Mats.Velvet, false);
+                }
+            }
+
+            // Rear balcony above the back rows.
+            K.Box(d, "BalconyFloor", new Vector3(0f, 4.3f, -19.2f), new Vector3(27.4f, 0.25f, 5.6f), K.Mats.OldWood, false);
+            K.Box(d, "BalconyFront", new Vector3(0f, 4.95f, -16.5f), new Vector3(27.4f, 1.0f, 0.18f), K.Mats.Velvet, false);
+            K.Box(d, "BalconyRail", new Vector3(0f, 5.5f, -16.5f), new Vector3(27.4f, 0.08f, 0.26f), K.Mats.Brass, false);
+            foreach (float x in new[] { -13.2f, -1.8f, 1.8f, 13.2f })
+                K.Prim(d, "BalconyColumn", PrimitiveType.Cylinder, new Vector3(x, 2.1f, -16.6f), new Vector3(0.4f, 2.1f, 0.4f), K.Mats.Brass, false);
+
+            // Coffered ceiling and chandelier.
+            for (float z = -18f; z <= 0f; z += 6f)
+                for (float x = -9f; x <= 9f; x += 6f)
+                    K.SurfaceBox(d, "Coffer", new Vector3(x, H - 0.18f, z), new Vector3(4.6f, 0.28f, 4.6f), K.Mats.OldWood, false);
+            var chandelier = K.Group(d, "Chandelier", new Vector3(0f, 7.4f, -7f)).transform;
+            K.Box(chandelier, "Chain", new Vector3(0f, 1.2f, 0f), new Vector3(0.05f, 2.4f, 0.05f), K.Mats.BlackMetal, false);
+            foreach (float r in new[] { 0.5f, 1.0f })
+            {
+                int n = r < 0.8f ? 6 : 10;
+                K.Prim(chandelier, "Ring", PrimitiveType.Cylinder, new Vector3(0f, r < 0.8f ? 0.15f : 0f, 0f), new Vector3(r * 2f, 0.02f, r * 2f), K.Mats.Brass, false);
+                for (int i = 0; i < n; i++)
+                {
+                    float a = i * Mathf.PI * 2f / n;
+                    K.Prim(chandelier, "Candle", PrimitiveType.Sphere, new Vector3(Mathf.Cos(a) * r, (r < 0.8f ? 0.15f : 0f) + 0.1f, Mathf.Sin(a) * r), Vector3.one * 0.12f, K.Mats.WarmBulb, false);
+                }
+            }
+
+            // Footlights and the brass rail of the orchestra pit (open at the stage steps).
+            for (float x = -9f; x <= 9f; x += 1f)
+                K.Prim(d, "Footlight", PrimitiveType.Sphere, new Vector3(x, 1.06f, 1.95f), new Vector3(0.14f, 0.1f, 0.14f), K.Mats.WarmBulb, false);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                K.Box(d, "PitRail", new Vector3(side * 5.8f, 1.0f, 1.2f), new Vector3(7.2f, 0.05f, 0.06f), K.Mats.Brass, false);
+                for (float x = 2.4f; x <= 9.0f; x += 1.2f)
+                    K.Box(d, "PitPost", new Vector3(side * x, 0.5f, 1.2f), new Vector3(0.05f, 1f, 0.05f), K.Mats.Brass, false);
+            }
         }
 
         private static void BuildDust(Transform root)
