@@ -502,13 +502,13 @@ namespace Voss.EditorTools
         {
             if (f == null) return;
             var c = K.Group(f, "Underground").transform;
-            RedCageLamp(c, new Vector3(-18.5f, 3f, 1.83f), Vector3.back, 0f, false);
-            RedCageLamp(c, new Vector3(-27.5f, 3f, -6.83f), Vector3.forward, 0f, false);
-            Puddle(c, new Vector3(-25.5f, 0f, -5.0f), new Vector2(1.2f, 0.8f), 15f);
-            Puddle(c, new Vector3(-26.8f, 0f, 0.2f), new Vector2(1f, 0.7f), 70f);
-            Puddle(c, new Vector3(-18.4f, 0f, -3.3f), new Vector2(0.9f, 0.6f), 0f);
-            Cobweb(c, new Vector3(-29.4f, 4.55f, 1.83f), Vector3.back, 1f, false);
-            Cobweb(c, new Vector3(-16.6f, 4.55f, -6.83f), Vector3.forward, 1f, true);
+            RedCageLamp(c, new Vector3(-27f, 3.2f, 6.83f), Vector3.back, 0f, false);
+            RedCageLamp(c, new Vector3(-27f, 3.2f, -11.83f), Vector3.forward, 0f, false);
+            Puddle(c, new Vector3(-25.5f, 0f, -10.8f), new Vector2(1.2f, 0.8f), 15f);
+            Puddle(c, new Vector3(-38.8f, 0f, 5.6f), new Vector2(1f, 0.7f), 70f);
+            Puddle(c, new Vector3(-18.4f, 0f, -4.3f), new Vector2(0.9f, 0.6f), 0f);
+            Cobweb(c, new Vector3(-45.4f, 7.55f, 6.83f), Vector3.back, 1f, false);
+            Cobweb(c, new Vector3(-16.6f, 7.55f, -11.83f), Vector3.forward, 1f, true);
         }
 
         /// <summary>Concrete portal frame across a corridor (pillars against both walls and a lintel).</summary>

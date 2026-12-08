@@ -16,6 +16,8 @@ namespace Voss.EditorTools
     public static class TheatreBuilder
     {
         private const float H = 10f;
+        /// <summary>The open entrance from the lobby into the house (01b): a wide, tall theatre arch.</summary>
+        public const float LobbyArchWidth = 4f, LobbyArchHeight = 3.7f;
 
         public static void Build(Scene scene)
         {
@@ -29,12 +31,13 @@ namespace Voss.EditorTools
             var house = BuildHouse(root);
             var sil = house.Silhouette;
 
-            // Projector on a stand at the back of the house
-            var proj = K.Group(root, "Projector", new Vector3(0f, 0f, -19.5f));
+            // Projector on the rear balcony, like a projection booth: it no longer stands in the aisle
+            // between the entrance and the stage, so the first view of the house is unobstructed.
+            var proj = K.Group(root, "Projector", new Vector3(0f, 4.425f, -18.2f));
             K.Box(proj.transform, "Stand", new Vector3(0f, 0.75f, 0f), new Vector3(0.3f, 1.5f, 0.3f), K.Mats.BlackMetal);
             K.Box(proj.transform, "Body", new Vector3(0f, 1.7f, 0f), new Vector3(0.6f, 0.4f, 0.8f), K.Mats.BlackMetal);
             K.Prim(proj.transform, "Lens", PrimitiveType.Cylinder, new Vector3(0f, 1.7f, 0.45f), new Vector3(0.2f, 0.06f, 0.2f), K.Mats.Brass, false).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            var projectorLight = K.SpotLight(proj.transform, "ProjectorBeam", new Vector3(0f, 1.75f, 0.5f), new Vector3(0f, 3.5f, 11.4f), new Color(0.9f, 0.95f, 1f), 40f, 40f, 22f);
+            var projectorLight = K.SpotLight(proj.transform, "ProjectorBeam", new Vector3(0f, 1.75f, 0.5f), new Vector3(0f, -1.0f, 29.6f), new Color(0.9f, 0.95f, 1f), 40f, 40f, 22f);
             var screenText = K.Text3D(root, "ProjectionScreen", "", new Vector3(0f, 5.2f, 11.6f), Vector3.back, 0.5f, new Color(0.9f, 0.9f, 0.95f), TextAnchor.MiddleCenter, FontStyle.Bold);
             screenText.text = string.Empty;
             var completeSign = K.Text3D(root, "CompleteSign", "", new Vector3(0f, 8.9f, 1.9f), Vector3.back, 0.45f, new Color(0.78f, 0.62f, 0.32f), TextAnchor.MiddleCenter, FontStyle.Bold);
@@ -88,6 +91,9 @@ namespace Voss.EditorTools
             public GameObject Chamber;
             public GameObject Silhouette;
             public GameObject Plaque;
+            /// <summary>Every auditorium seat, front row first (empty when built without seats).</summary>
+            public List<Transform> Seats;
+            public TheatreSeating Seating;
         }
 
         /// <summary>
@@ -100,14 +106,16 @@ namespace Voss.EditorTools
             var house = new House();
             // Shell
             K.FloorAndCeiling(root, "House", new Vector2(-14f, -22f), new Vector2(14f, 12f), H, K.Mats.Wood, K.Mats.Ceiling);
-            if (lobbyDoorway) K.Wall(root, "Wall_South", true, -22f, -14f, 14f, H, K.Mats.Wall, 0f, 2.4f, 3.2f);
+            if (lobbyDoorway) K.Wall(root, "Wall_South", true, -22f, -14f, 14f, H, K.Mats.Wall, 0f, LobbyArchWidth, LobbyArchHeight);
             else K.Wall(root, "Wall_South", true, -22f, -14f, 14f, H, K.Mats.Wall);
             K.Wall(root, "Wall_North", true, 12f, -14f, 14f, H, K.Mats.Velvet);
             K.Wall(root, "Wall_West", false, -14f, -22f, 12f, H, K.Mats.Wall);
             K.Wall(root, "Wall_East", false, 14f, -22f, 12f, H, K.Mats.Wall, -19f, 2f, 3f);
             if (!lobbyDoorway)
             {
-                K.Box(root, "LabDoorBehind", new Vector3(0f, 1.5f, -21.8f), new Vector3(2f, 3f, 0.3f), K.Mats.BlackMetal);
+                // The house's own rear doors, closed: padded auditorium doors in a wooden surround, as
+                // in any theatre (no steel slab, nothing that reads as a lift).
+                BuildRearDoors(root, -22f + 0.17f);
             }
 
             // Stage, with stairs of 20 cm risers so it can be climbed on foot
@@ -153,30 +161,85 @@ namespace Voss.EditorTools
 
             BuildAuditoriumDecor(root, lobbyDoorway);
 
+            house.Seats = new List<Transform>();
             if (seats)
             {
-                // Every seat faces the stage (+z): backrest on the entrance side, armrests either side.
-                var seatGroup = K.Group(root, "Seats").transform;
-                for (float z = -18f; z <= -2f; z += 1.6f)
-                {
-                    for (float x = -9f; x <= 9f; x += 1.2f)
-                    {
-                        if (Mathf.Abs(x) < 1.3f) continue; // centre aisle
-                        var seat = K.Group(seatGroup, "Seat", new Vector3(x, 0f, z));
-                        K.Box(seat.transform, "Cushion", new Vector3(0f, 0.42f, 0.05f), new Vector3(0.82f, 0.12f, 0.62f), K.Mats.Velvet);
-                        K.Box(seat.transform, "Base", new Vector3(0f, 0.2f, 0.12f), new Vector3(0.7f, 0.4f, 0.4f), K.Mats.OldWood, false);
-                        var back = K.Box(seat.transform, "Back", new Vector3(0f, 0.82f, -0.3f), new Vector3(0.82f, 0.78f, 0.1f), K.Mats.Velvet);
-                        back.transform.localRotation = Quaternion.Euler(-9f, 0f, 0f);
-                        K.Box(seat.transform, "ArmL", new Vector3(-0.46f, 0.56f, -0.02f), new Vector3(0.07f, 0.54f, 0.56f), K.Mats.OldWood, false);
-                        K.Box(seat.transform, "ArmR", new Vector3(0.46f, 0.56f, -0.02f), new Vector3(0.07f, 0.54f, 0.56f), K.Mats.OldWood, false);
-                    }
-                }
+                // 12 curved rows of 18 (216 seats), a 2.2 m centre aisle on the red carpet and wide side
+                // aisles along the walls. Every seat is turned toward the centre of the stage.
+                var seatGroup = K.Group(root, "Seats");
+                var seating = seatGroup.AddComponent<TheatreSeating>();
+                seating.rowCount = 12;
+                seating.seatsPerRow = 18;
+                seating.rowSpacing = 1.0f;
+                seating.seatSpacing = 0.64f;
+                seating.aisleWidth = 2.2f;
+                seating.frontRowRadius = 17.2f;
+                seating.curvatureFocus = new Vector3(0f, 0f, 14f);
+                seating.stageTarget = new Vector3(0f, 1f, 6.5f);
+                seating.upholstery = K.Mats.Velvet;
+                seating.frame = K.Mats.OldWood;
+                seating.Generate();
+                foreach (Transform t in seatGroup.transform) house.Seats.Add(t);
+                house.Seating = seating;
+                BuildRowMarkers(root, seating);
             }
 
             house.Chamber = chamber;
             house.Silhouette = sil;
             house.Plaque = plaque;
             return house;
+        }
+
+        /// <summary>
+        /// Closed padded double doors at the back of the house (z = <paramref name="z"/>, facing the stage),
+        /// with a wooden surround and a dim lamp above. Decorative: the wall behind them is solid.
+        /// </summary>
+        public static void BuildRearDoors(Transform root, float z)
+        {
+            var d = K.Group(root, "RearDoors", new Vector3(0f, 0f, z)).transform;
+            foreach (float side in new[] { -1f, 1f })
+            {
+                var leaf = PaddedLeaf(d, side < 0f ? "DoorLeft" : "DoorRight", new Vector3(side * 1.2f, 0f, 0f), side);
+                leaf.localRotation = Quaternion.Euler(0f, 180f, 0f); // turned round: padding and push plates toward the house
+                K.Box(d, "Jamb", new Vector3(side * 1.32f, 1.7f, 0f), new Vector3(0.24f, 3.4f, 0.22f), K.Mats.OldWood, false);
+            }
+            K.Box(d, "Head", new Vector3(0f, 3.45f, 0f), new Vector3(2.9f, 0.3f, 0.24f), K.Mats.OldWood, false);
+            K.Box(d, "HeadTrim", new Vector3(0f, 3.62f, 0.02f), new Vector3(3.0f, 0.05f, 0.26f), K.Mats.Brass, false);
+            K.Prim(d, "Lamp", PrimitiveType.Sphere, new Vector3(0f, 3.85f, 0.12f), Vector3.one * 0.14f, K.Mats.AmberGlass, false);
+            K.PointLight(d, "DoorLamp", new Vector3(0f, 3.8f, 0.5f), new Color(1f, 0.7f, 0.42f), 0.35f, 3.5f);
+        }
+
+        /// <summary>One padded auditorium door leaf; side +1 means it extends toward +x from its hinge.</summary>
+        public static Transform PaddedLeaf(Transform parent, string name, Vector3 hinge, float side)
+        {
+            var pivot = K.Group(parent, name, hinge).transform;
+            K.Box(pivot, "Leaf", new Vector3(side * 0.6f, 1.6f, 0f), new Vector3(1.2f, 3.2f, 0.08f), K.Mats.Velvet);
+            for (int i = 0; i < 3; i++)
+                K.Box(pivot, "Button", new Vector3(side * 0.6f, 0.8f + i * 0.8f, -0.05f), new Vector3(0.9f, 0.03f, 0.02f), K.Mats.Brass, false);
+            K.Box(pivot, "PushPlate", new Vector3(side * 1.0f, 1.2f, -0.05f), new Vector3(0.1f, 0.4f, 0.02f), K.Mats.Brass, false);
+            K.Prim(pivot, "Porthole", PrimitiveType.Cylinder, new Vector3(side * 0.6f, 2.3f, 0f), new Vector3(0.32f, 0.045f, 0.32f), K.Mats.DarkGlass, false)
+                .transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            return pivot;
+        }
+
+        /// <summary>Small brass row letters on the aisle-end seats, the way a real house is signed.</summary>
+        private static void BuildRowMarkers(Transform root, TheatreSeating seating)
+        {
+            var g = K.Group(root, "RowMarkers").transform;
+            int half = seating.seatsPerRow / 2;
+            for (int r = 0; r < seating.rowCount; r++)
+            {
+                string letter = ((char)('A' + r)).ToString();
+                foreach (int s in new[] { half - 1, half })
+                {
+                    var seat = seating.transform.GetChild(r * seating.seatsPerRow + s);
+                    float side = s < half ? 1f : -1f; // the arm on the aisle side
+                    var at = seat.TransformPoint(new Vector3(side * 0.32f, 0.5f, 0.05f));
+                    var facing = seat.TransformDirection(new Vector3(side, 0f, 0f));
+                    K.Text3D(g, "Row_" + letter, letter, root.InverseTransformPoint(at), root.InverseTransformDirection(facing), 0.07f,
+                        new Color(0.78f, 0.62f, 0.32f), TextAnchor.MiddleCenter, FontStyle.Bold, 48);
+                }
+            }
         }
 
         /// <summary>

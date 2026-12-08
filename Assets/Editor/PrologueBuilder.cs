@@ -22,17 +22,20 @@ namespace Voss.EditorTools
 
             var house = TheatreBuilder.BuildHouse(root);
 
-            // The audience: heads and shoulders in the rows nearest the stage.
+            // The audience: heads and shoulders in the seats of the front rows (the same stage-facing seats).
             var crowd = K.Group(root, "Audience").transform;
             var rnd = new System.Random(20);
-            for (float z = -10f; z <= -1.9f; z += 1.6f)
-                for (float x = -9f; x <= 9f; x += 1.2f)
-                {
-                    if (Mathf.Abs(x) < 1.3f || rnd.NextDouble() < 0.18) continue;
-                    var p = K.Group(crowd, "Spectator", new Vector3(x + (float)rnd.NextDouble() * 0.1f, 0f, z + 0.05f)).transform;
-                    K.Box(p, "Shoulders", new Vector3(0f, 0.95f, 0f), new Vector3(0.46f, 0.32f, 0.26f), K.Mats.Silhouette, false);
-                    K.Prim(p, "Head", PrimitiveType.Sphere, new Vector3(0f, 1.27f, 0.02f), new Vector3(0.21f, 0.25f, 0.22f), K.Mats.Silhouette, false);
-                }
+            int frontSeats = house.Seating != null ? house.Seating.seatsPerRow * 7 : 0;
+            for (int i = 0; i < frontSeats && i < house.Seats.Count; i++)
+            {
+                if (rnd.NextDouble() < 0.18) continue;
+                var seat = house.Seats[i];
+                var p = K.Group(crowd, "Spectator", root.InverseTransformPoint(seat.position)).transform;
+                p.localRotation = seat.localRotation;
+                p.localPosition += p.localRotation * new Vector3((float)rnd.NextDouble() * 0.06f - 0.03f, 0f, -0.08f);
+                K.Box(p, "Shoulders", new Vector3(0f, 0.95f, 0f), new Vector3(0.46f, 0.32f, 0.26f), K.Mats.Silhouette, false);
+                K.Prim(p, "Head", PrimitiveType.Sphere, new Vector3(0f, 1.27f, 0.02f), new Vector3(0.21f, 0.25f, 0.22f), K.Mats.Silhouette, false);
+            }
 
             // Show lighting.
             var lights = new List<Light>

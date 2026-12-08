@@ -436,17 +436,17 @@ namespace Voss.EditorTools
         private static void BuildFinalRoomProps(Transform c)
         {
             // The show's poster on the south wall.
-            var p = K.Group(c, "ShowPosterSmall", new Vector3(-21.5f, 1.7f, -6.83f)).transform;
+            var p = K.Group(c, "ShowPosterSmall", new Vector3(-24f, 1.7f, -11.83f)).transform;
             K.Box(p, "Sheet", Vector3.zero, new Vector3(0.8f, 1.1f, 0.02f), K.Mats.Velvet, false);
             K.Text3D(p, "Text", "THE\nIMPOSSIBLE\nEXIT\n\nSEVEN SECONDS.\nONE CHAMBER.\nNO VOSS.", new Vector3(0f, 0f, 0.02f), Vector3.forward, 0.065f, BrassText, TextAnchor.MiddleCenter, FontStyle.Bold, 48);
 
             // Stage equipment dumped in the corner beside the screens.
-            K.Prim(c, "FallenSpotlight", PrimitiveType.Cylinder, new Vector3(-28.4f, 0.18f, 1.0f), new Vector3(0.3f, 0.25f, 0.3f), K.Mats.BlackMetal, false)
+            K.Prim(c, "FallenSpotlight", PrimitiveType.Cylinder, new Vector3(-44.6f, 0.18f, 5.9f), new Vector3(0.3f, 0.25f, 0.3f), K.Mats.BlackMetal, false)
                 .transform.localRotation = Quaternion.Euler(90f, 30f, 0f);
-            K.Prim(c, "CableCoil", PrimitiveType.Cylinder, new Vector3(-27.8f, 0.04f, 1.2f), new Vector3(0.5f, 0.04f, 0.5f), K.Mats.Silhouette, false);
+            K.Prim(c, "CableCoil", PrimitiveType.Cylinder, new Vector3(-44.0f, 0.04f, 6.2f), new Vector3(0.5f, 0.04f, 0.5f), K.Mats.Silhouette, false);
 
             // A gurney with something under a sheet, against the south wall.
-            var g = K.Group(c, "Gurney", new Vector3(-27.0f, 0f, -6.2f)).transform;
+            var g = K.Group(c, "Gurney", new Vector3(-42.5f, 0f, -11.2f)).transform;
             K.Box(g, "Frame", new Vector3(0f, 0.8f, 0f), new Vector3(2.0f, 0.05f, 0.55f), K.Mats.Rust);
             foreach (float x in new[] { -0.9f, 0.9f })
                 foreach (float z in new[] { -0.22f, 0.22f })
@@ -464,13 +464,13 @@ namespace Voss.EditorTools
             gi.InspectRoot = body.transform;
 
             // Leftovers from the theatre: stacked seats, his costume rack.
-            var seats = K.Group(c, "StackedSeats", new Vector3(-24.6f, 0f, -6.4f)).transform;
+            var seats = K.Group(c, "StackedSeats", new Vector3(-19.5f, 0f, -11.3f)).transform;
             seats.localRotation = Quaternion.Euler(0f, 90f, 0f);
             for (int i = 0; i < 3; i++)
             {
                 K.Box(seats, "Cushion_" + i, new Vector3(0f, 0.25f + i * 0.5f, -0.6f + i * 0.15f), new Vector3(0.5f, 0.45f, 0.9f), K.Mats.Velvet);
             }
-            var rack = K.Group(c, "CostumeRack", new Vector3(-26.0f, 0f, 1.2f)).transform;
+            var rack = K.Group(c, "CostumeRack", new Vector3(-42.5f, 0f, 6.2f)).transform;
             rack.localRotation = Quaternion.Euler(0f, 90f, 0f); // along the north wall
             K.Box(rack, "Rail", new Vector3(0f, 1.7f, 0f), new Vector3(0.04f, 0.04f, 1.4f), K.Mats.BlackMetal, false);
             K.Box(rack, "PostA", new Vector3(0f, 0.85f, -0.7f), new Vector3(0.04f, 1.7f, 0.04f), K.Mats.BlackMetal);
