@@ -1,0 +1,413 @@
+// Regression and verification checks for the environment, audio and UX refinement.
+// Run from the menu (Voss > Tests > ...) or in batch mode:
+//   Unity -batchmode -projectPath . -executeMethod Voss.EditorTools.VossRegressionTests.RunAll
+// Results go to the console with the prefix [VossTest] and to $VOSS_VERIFY_OUT/voss_test_results.txt.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Voss.Atmosphere;
+using Voss.Core;
+using Voss.Interaction;
+using Voss.Narrative;
+using Voss.Player;
+using Voss.Puzzles;
+using Voss.UI;
+
+namespace Voss.EditorTools
+{
+    public static class VossRegressionTests
+    {
+        private const string Scenes = "Assets/Scenes/";
+        private static string Out => Environment.GetEnvironmentVariable("VOSS_VERIFY_OUT") ?? "/tmp";
+        private static readonly StringBuilder report = new StringBuilder();
+        private static int passed, failed;
+        private static bool exitWhenDone;
+
+        private static IEnumerator<float> routine;
+        private static float nextAt;
+        private static int lastFrame;
+        private static double bootTime;
+
+        private static void Log(string m) { Debug.Log("[VossTest] " + m); report.AppendLine(m); }
+        private static void Check(bool ok, string what)
+        {
+            if (ok) passed++; else failed++;
+            Log((ok ? "PASS " : "FAIL ") + what);
+        }
+
+        // ------------------------------------------------------------------ entry points
+
+        /// <summary>Rebuilds every scene, runs the static checks, then the play-mode checks, then exits.</summary>
+        public static void RunAll()
+        {
+            exitWhenDone = Application.isBatchMode;
+            report.Clear(); passed = failed = 0;
+            try
+            {
+                VossSceneBuilder.BuildAll();
+                Log("PASS scenes rebuilt without exceptions");
+                passed++;
+                StaticChecks();
+            }
+            catch (Exception e) { Check(false, "static phase threw " + e); }
+            StartPlay();
+        }
+
+        [MenuItem("Voss/Tests/Static Checks (no rebuild)")]
+        public static void RunStaticOnly()
+        {
+            report.Clear(); passed = failed = 0;
+            StaticChecks();
+            WriteReport();
+        }
+
+        [MenuItem("Voss/Tests/Play Checks")]
+        public static void RunPlayOnly()
+        {
+            report.Clear(); passed = failed = 0;
+            StartPlay();
+        }
+
+        // ------------------------------------------------------------------ static checks
+
+        private static void StaticChecks()
+        {
+            // Final theatre (the end of the game, in the laboratory scene).
+            Open("02_VossLaboratory");
+            var final = GameObject.Find("VossLaboratory/FinalExperiment");
+            var chamber = final.transform.Find("GlassChamber");
+            var seating = final.GetComponentInChildren<TheatreSeating>();
+            Check(seating != null && seating.SeatCount >= 180, $"final theatre has >= 180 seats ({seating?.SeatCount})");
+            Check(seating != null && seating.rowCount >= 10 && seating.seatsPerRow >= 18, "final theatre uses >= 10 rows x 18 seats");
+            CheckFacing(seating, chamber.position, "final theatre");
+            Check(SymmetricAboutAisle(seating, chamber.position), "final theatre seating is symmetric about the centre aisle");
+            CheckNoOverlap(final.transform.Find("FinalQuestionTerminal"), seating, "final question terminal clear of seats");
+            CheckAisleClear(seating, new Vector3(-16.6f, 1f, -2.5f), chamber.position, 0.45f, "centre aisle from hidden door to stage is clear");
+
+            // Voss: the projection uses the canonical figure.
+            var proj = chamber.Find("ProjectedVoss");
+            var reference = new GameObject("RefVoss");
+            VossFigure.Populate(reference.transform);
+            var want = reference.GetComponentsInChildren<Renderer>(true).Select(r => r.name).OrderBy(n => n).ToArray();
+            var got = proj.GetComponentsInChildren<Renderer>(true).Select(r => r.name).OrderBy(n => n).ToArray();
+            UnityEngine.Object.DestroyImmediate(reference);
+            Check(want.Length > 0 && want.SequenceEqual(got), $"projected Voss has the canonical figure's parts ({got.Length}/{want.Length})");
+
+            // Mirror puzzle: the two left-wall figures are turned toward the mirror.
+            foreach (var id in new[] { "Exhibit_AntiqueClock", "Exhibit_VossPortrait" })
+            {
+                var ex = FindDeep(GameObject.Find("VossLaboratory").transform, id);
+                var prop = ex != null ? FindDeep(ex, "Object")?.Find("Prop") : null;
+                Check(prop != null && Mathf.Abs(Mathf.DeltaAngle(prop.localEulerAngles.y, 115f)) < 0.5f, id + " prop turned toward the mirror (yaw 115)");
+            }
+
+            // Terminals: text inside the screen.
+            int monitors = 0, inside = 0;
+            var refresh = typeof(WorldText).GetMethod("Refresh", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            const string sample = "> VOSS EXPERIMENT TERMINAL\n> SUBJECT RECORD 7314 — MEMORY\n> ENTER THE CODE TO CONTINUE\n> _";
+            foreach (var body in UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include))
+            {
+                if (body.name != "ScreenBody") continue;
+                foreach (Transform t in body.parent)
+                {
+                    var tm = t.GetComponent<TextMesh>();
+                    if (tm == null) continue;
+                    // Fill the screen with a long sample and let WorldText fit it as it would at runtime.
+                    tm.text = sample;
+                    var wt = t.GetComponent<WorldText>() ?? t.gameObject.AddComponent<WorldText>();
+                    refresh?.Invoke(wt, null);
+                    monitors++;
+                    if (TextInside(t, body)) inside++; else Log("  text outside screen: " + Path(t));
+                }
+            }
+            Check(monitors >= 4 && inside == monitors, $"terminal text sits inside its screen ({inside}/{monitors})");
+
+            // Letters start as sealed envelopes.
+            foreach (var n in new[] { "READEnvelope", "BACKWARDSEnvelope" })
+            {
+                var e = FindDeep(GameObject.Find("VossLaboratory").transform, n);
+                var p = e != null ? e.GetComponent<EvidencePickup>() : null;
+                Check(p != null && p.IsLetter && e.GetComponent<Collider>() != null, n + " is a sealed envelope with a collider and letter content");
+            }
+
+            // 03 theatre.
+            Open("03_EmptyTheatre");
+            var s3 = UnityEngine.Object.FindAnyObjectByType<TheatreSeating>();
+            Check(s3 != null && s3.SeatCount >= 180, $"03 theatre has >= 180 seats ({s3?.SeatCount})");
+            if (s3 != null) CheckFacing(s3, s3.transform.TransformPoint(s3.stageTarget), "03 theatre");
+            Check(GameObject.Find("LabDoorBehind") == null, "03 theatre: elevator-like LabDoorBehind removed");
+
+            // Introduction: no cabin; table and envelope remain.
+            Open("VossIntroduction");
+            Check(FindAnywhere("EnvelopeRoom") == null, "introduction: cabin (EnvelopeRoom) removed");
+            Check(UnityEngine.Object.FindAnyObjectByType<EnvelopeInteraction>() != null, "introduction: envelope interaction still present");
+            var labDoor = FindAnywhere("LabDoor");
+            Check(labDoor != null && FindDeep(labDoor, "Bar") == null && FindDeep(labDoor, "Rail") == null, "introduction: lift-like cage bars beside the lab door removed");
+
+            Open("00_MainMenu");
+            var menuDoor = FindAnywhere("LabDoor");
+            Check(menuDoor != null && FindDeep(menuDoor, "Bar") == null && FindDeep(menuDoor, "Rail") == null, "main menu: lift-like cage bars beside the lab door removed");
+
+            // Arrival: no self-opening lift-style doors.
+            Open("01b_TheatreArrival");
+            Check(FindAnywhere("DoorLeaf") == null && FindAnywhere("HouseArch") != null, "arrival: sliding door leaves replaced by the house arch");
+        }
+
+        private static void CheckFacing(TheatreSeating seating, Vector3 targetWorld, string label)
+        {
+            if (seating == null) { Check(false, label + ": no seating"); return; }
+            int bad = 0;
+            float worst = 1f;
+            foreach (Transform seat in seating.transform)
+            {
+                Vector3 to = targetWorld - seat.position; to.y = 0f;
+                Vector3 fwd = seat.forward; fwd.y = 0f;
+                float d = Vector3.Dot(fwd.normalized, to.normalized);
+                worst = Mathf.Min(worst, d);
+                if (d < 0.98f) bad++;
+            }
+            Check(bad == 0, $"{label}: every seat faces the stage centre (worst dot {worst:0.000}, {bad} off)");
+        }
+
+        private static bool SymmetricAboutAisle(TheatreSeating s, Vector3 stage)
+        {
+            var layout = s.ComputeLayout();
+            for (int i = 0; i < layout.Count; i++)
+            {
+                int row = i / s.seatsPerRow, k = i % s.seatsPerRow;
+                var mirror = layout[row * s.seatsPerRow + (s.seatsPerRow - 1 - k)].position;
+                var p = layout[i].position;
+                if (Mathf.Abs(p.x + mirror.x) > 0.01f || Mathf.Abs(p.z - mirror.z) > 0.01f) return false;
+            }
+            return true;
+        }
+
+        private static void CheckNoOverlap(Transform thing, TheatreSeating seating, string label)
+        {
+            if (thing == null || seating == null) { Check(false, label + " (missing)"); return; }
+            var cols = thing.GetComponentsInChildren<Collider>();
+            int hits = 0;
+            foreach (var c in cols)
+                foreach (var sc in seating.GetComponentsInChildren<Collider>())
+                    if (c.bounds.Intersects(sc.bounds)) hits++;
+            Check(hits == 0, label + $" ({hits} overlaps)");
+        }
+
+        private static void CheckAisleClear(TheatreSeating seating, Vector3 from, Vector3 to, float radius, string label)
+        {
+            Physics.SyncTransforms();
+            from.y = to.y = 1f;
+            Vector3 stop = to + (from - to).normalized * 2.2f; // up to the dais
+            var hits = Physics.SphereCastAll(from, radius, (stop - from).normalized, Vector3.Distance(from, stop));
+            var blocking = hits.Where(h => !h.collider.isTrigger).Select(h => Path(h.collider.transform)).ToArray();
+            Check(blocking.Length == 0, label + (blocking.Length > 0 ? " — blocked by " + string.Join(", ", blocking) : ""));
+        }
+
+        private static bool TextInside(Transform text, Transform screen)
+        {
+            var r = text.GetComponent<Renderer>();
+            if (r == null) return false;
+            // Compare in the screen's local frame (x,y = face plane).
+            var b = r.bounds;
+            foreach (var corner in Corners(b))
+            {
+                var l = screen.InverseTransformPoint(corner);
+                if (Mathf.Abs(l.x) > 0.5f + 0.02f || Mathf.Abs(l.y) > 0.5f + 0.02f) return false;
+            }
+            return true;
+        }
+
+        private static IEnumerable<Vector3> Corners(Bounds b)
+        {
+            for (int i = 0; i < 8; i++)
+                yield return b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+        }
+
+        // ------------------------------------------------------------------ play checks
+
+        private static void StartPlay()
+        {
+            Open("02_VossLaboratory");
+            routine = PlayRoutine();
+            nextAt = 0f;
+            bootTime = EditorApplication.timeSinceStartup;
+            EditorApplication.update -= Tick;
+            EditorApplication.update += Tick;
+            EditorApplication.isPlaying = true;
+        }
+
+        private static void Tick()
+        {
+            if (EditorApplication.timeSinceStartup - bootTime > 300) { Check(false, "play phase TIMEOUT"); Finish(); return; }
+            if (!EditorApplication.isPlaying || Time.frameCount == lastFrame) return;
+            lastFrame = Time.frameCount;
+            try
+            {
+                if (Time.time < nextAt) return;
+                if (!routine.MoveNext()) { Finish(); return; }
+                nextAt = Time.time + routine.Current;
+            }
+            catch (Exception e) { Check(false, "play phase threw " + e); Finish(); }
+        }
+
+        private static void Finish()
+        {
+            EditorApplication.update -= Tick;
+            WriteReport();
+            if (exitWhenDone) EditorApplication.Exit(failed == 0 ? 0 : 1);
+            else EditorApplication.isPlaying = false;
+        }
+
+        private static IEnumerator<float> PlayRoutine()
+        {
+            // Batch mode has no vsync; uncapped, frames are so short that the CharacterController drops
+            // per-frame moves below its minMoveDistance. Run at a normal frame rate, as a player would.
+            Application.targetFrameRate = 60;
+            yield return 2f;
+            var player = UnityEngine.Object.FindAnyObjectByType<FirstPersonController>();
+            var interactor = UnityEngine.Object.FindAnyObjectByType<PlayerInteractor>();
+            var steps = player.GetComponent<FootstepAudio>();
+            Check(steps != null, "player has FootstepAudio");
+
+            // Footsteps: none while standing, regular steps while walking, faster cadence sprinting.
+            player.Teleport(new Vector3(0f, 1.05f, -2f), 90f);
+            yield return 1f;
+            int s0 = steps.StepsPlayed;
+            yield return 1.5f;
+            Check(steps.StepsPlayed == s0, "no footsteps while standing still");
+            Vector3 p0 = player.transform.position;
+            player.DebugMoveInput = new Vector2(0f, 1f);
+            yield return 4f;
+            player.DebugMoveInput = null;
+            float walked = Vector3.Distance(Flat(player.transform.position), Flat(p0));
+            int walkSteps = steps.StepsPlayed - s0;
+            float stride = walkSteps > 0 ? walked / walkSteps : 0f;
+            Check(walkSteps >= 3 && stride > 0.6f && stride < 1.0f, $"walking plays steps synced to distance ({walkSteps} steps over {walked:0.0} m, stride {stride:0.00} m, surface {steps.LastSurface})");
+            yield return 1f;
+
+            // Final theatre: walk the centre aisle and a side aisle without being blocked.
+            var final = GameObject.Find("VossLaboratory/FinalExperiment").transform;
+            var chamber = final.Find("GlassChamber");
+            Capture("theatre_from_door", new Vector3(-16.8f, 1.7f, -2.5f), chamber.position + Vector3.up * 1.2f);
+            Capture("theatre_from_stage", chamber.position + new Vector3(3.6f, 2.2f, -3.5f), new Vector3(-21f, 1f, -2.5f));
+            Capture("theatre_side", new Vector3(-17.5f, 5.5f, -11f), new Vector3(-32f, 0.5f, 2f));
+            var walks = new[]
+            {
+                new Walk { player = player, start = new Vector3(-17.4f, 1.05f, -2.5f), yaw = -90f, targetX = -32.5f, label = "centre aisle walkable from the hidden door to the front row" },
+                new Walk { player = player, start = new Vector3(-18.2f, 1.05f, -10.6f), yaw = -90f, targetX = -38f, label = "south side aisle walkable to the stage" },
+                new Walk { player = player, start = new Vector3(-18.2f, 1.05f, 5.4f), yaw = -90f, targetX = -38f, label = "north side aisle walkable to the stage" },
+            };
+            foreach (var w in walks)
+            {
+                var it = WalkRoutine(w);
+                while (it.MoveNext()) yield return it.Current;
+            }
+            player.DebugMoveInput = null;
+
+            // Perception: solve, then the READ envelope opens as an animated letter.
+            var pp = UnityEngine.Object.FindAnyObjectByType<PerceptionPuzzle>();
+            string impossible = null;
+            foreach (var d in UnityEngine.Object.FindObjectsByType<MirrorDisplay>(FindObjectsInactive.Exclude)) if (d.IsImpossible) impossible = d.DisplayId;
+            Check(pp.Submit(impossible), "PERCEPTION solves with the unchanged answer");
+            yield return 2.5f;
+            var read = FindDeep(GameObject.Find("VossLaboratory").transform, "READEnvelope").GetComponent<EvidencePickup>();
+            read.Interact(interactor);
+            var letter = UIManager.Instance.Letter;
+            Check(letter.IsOpen && letter.IsAnimating, "READ letter opens with the envelope animation");
+            yield return 3f;
+            Check(letter.IsOpen && !letter.IsAnimating, "envelope animation finishes and the letter stays open");
+            var ui = GameObject.Find("LetterPanel")?.transform;
+            var paper = ui != null ? FindDeep(ui, "Paper") as RectTransform : null;
+            var bar = ui != null ? FindDeep(ui, "CommandBar") as RectTransform : null;
+            Check(paper != null && bar != null && !ScreenRect(paper).Overlaps(ScreenRect(bar)), "command bar sits outside the paper");
+            letter.Close();
+        }
+
+        private class Walk { public FirstPersonController player; public Vector3 start; public float yaw, targetX; public string label; }
+
+        private static IEnumerator<float> WalkRoutine(Walk w)
+        {
+            w.player.Teleport(w.start, w.yaw);
+            yield return 0.3f;
+            w.player.DebugMoveInput = new Vector2(0f, 1f);
+            float t0 = Time.time;
+            while (w.player.transform.position.x > w.targetX && Time.time - t0 < 14f) yield return 0.1f;
+            w.player.DebugMoveInput = null;
+            Check(w.player.transform.position.x <= w.targetX, $"{w.label} (reached x {w.player.transform.position.x:0.0})");
+        }
+
+        private static Rect ScreenRect(RectTransform rt)
+        {
+            var c = new Vector3[4];
+            rt.GetWorldCorners(c);
+            return Rect.MinMaxRect(c[0].x, c[0].y, c[2].x, c[2].y);
+        }
+
+        private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
+
+        // ------------------------------------------------------------------ helpers
+
+        private static void Open(string scene) => EditorSceneManager.OpenScene(Scenes + scene + ".unity");
+
+        private static Transform FindAnywhere(string name)
+        {
+            foreach (var go in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects())
+            {
+                var t = FindDeep(go.transform, name);
+                if (t != null) return t;
+            }
+            return null;
+        }
+
+        private static Transform FindDeep(Transform t, string name)
+        {
+            if (t == null) return null;
+            if (t.name == name) return t;
+            foreach (Transform c in t)
+            {
+                var r = FindDeep(c, name);
+                if (r != null) return r;
+            }
+            return null;
+        }
+
+        private static string Path(Transform t) => t.parent == null ? t.name : Path(t.parent) + "/" + t.name;
+
+        private static void Capture(string name, Vector3 eye, Vector3 lookAt)
+        {
+            var go = new GameObject("TestCaptureCam");
+            var cam = go.AddComponent<Camera>();
+            if (Camera.main != null) cam.CopyFrom(Camera.main);
+            go.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(lookAt - eye, Vector3.up));
+            cam.fieldOfView = 70f;
+            cam.farClipPlane = 80f;
+            cam.cullingMask &= ~(1 << FirstPersonHands.HandsLayer);
+            var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32);
+            var req = new RenderPipeline.StandardRequest { destination = rt };
+            if (RenderPipeline.SupportsRenderRequest(cam, req)) RenderPipeline.SubmitRenderRequest(cam, req);
+            else { cam.targetTexture = rt; cam.Render(); }
+            RenderTexture.active = rt;
+            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            tex.Apply();
+            RenderTexture.active = null;
+            File.WriteAllBytes(System.IO.Path.Combine(Out, name + ".png"), tex.EncodeToPNG());
+            rt.Release();
+            UnityEngine.Object.DestroyImmediate(go);
+            Log("captured " + name);
+        }
+
+        private static void WriteReport()
+        {
+            Log($"RESULT passed={passed} failed={failed}");
+            try { File.WriteAllText(System.IO.Path.Combine(Out, "voss_test_results.txt"), report.ToString()); }
+            catch (Exception e) { Debug.LogWarning("[VossTest] could not write report: " + e.Message); }
+        }
+    }
+}

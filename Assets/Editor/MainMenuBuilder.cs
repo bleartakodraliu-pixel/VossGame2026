@@ -98,14 +98,15 @@ namespace Voss.EditorTools
                 var l = K.PointLight(d, "RedLight", new Vector3(x, 2.1f, -0.5f), new Color(1f, 0.1f, 0.06f), 1.2f, 4f);
                 l.gameObject.AddComponent<LightFlicker>().Configure(0.15f, new Vector2(3f, 8f), 0.2f);
             }
-            // A cage wall of steel bars either side of the door.
-            for (int i = 0; i < 12; i++)
+            // Panelled backstage wall either side of the door, in the theatre's wood (it used to be a cage
+            // of steel bars under a rail, which read as a freight lift).
+            foreach (float s in new[] { -1f, 1f })
             {
-                float x = 1.5f + i * 0.25f;
-                foreach (float s in new[] { -1f, 1f })
-                    K.Box(d, "Bar", new Vector3(s * x, 2f, 0.05f), new Vector3(0.04f, 4f, 0.04f), K.Mats.BlackMetal, false);
+                K.Box(d, "WallPanel", new Vector3(s * 3f, 2f, 0.06f), new Vector3(3f, 4f, 0.06f), K.Mats.OldWood, false);
+                for (int i = 0; i < 3; i++)
+                    K.Box(d, "PanelMoulding", new Vector3(s * (1.95f + i * 1f), 1.6f, 0.02f), new Vector3(0.8f, 2.4f, 0.02f), K.Mats.OldWood, false);
+                K.Box(d, "PanelRail", new Vector3(s * 3f, 3.1f, 0.02f), new Vector3(3f, 0.05f, 0.03f), K.Mats.Brass, false);
             }
-            K.Box(d, "Rail", new Vector3(0f, 4f, 0.05f), new Vector3(9f, 0.08f, 0.08f), K.Mats.Rust, false);
             return d;
         }
 

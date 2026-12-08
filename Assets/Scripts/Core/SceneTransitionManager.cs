@@ -24,6 +24,9 @@ namespace Voss.Core
         {
             IsTransitioning = true;
             var ui = UIManager.Instance;
+            // Sound fades with the picture, so no loop or room tone is cut off mid-breath.
+            var audio = GameManager.Instance != null ? GameManager.Instance.Audio : null;
+            audio?.FadeMaster(0f, fadeDuration);
             if (ui != null) yield return ui.FadeTo(1f, fadeDuration);
 
             var op = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Single);
@@ -31,6 +34,7 @@ namespace Voss.Core
             {
                 Debug.LogError($"[SceneTransition] Scene '{sceneName}' not found in build settings.");
                 IsTransitioning = false;
+                audio?.FadeMaster(1f, fadeDuration);
                 if (ui != null) yield return ui.FadeTo(0f, fadeDuration);
                 yield break;
             }
@@ -38,6 +42,7 @@ namespace Voss.Core
 
             if (hold > 0f) yield return new WaitForSeconds(hold);
             SceneLoaded?.Invoke(sceneName);
+            audio?.FadeMaster(1f, fadeDuration * 1.6f);
             if (ui != null) yield return ui.FadeTo(0f, fadeDuration);
             IsTransitioning = false;
         }

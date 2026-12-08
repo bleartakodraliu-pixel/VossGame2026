@@ -61,8 +61,8 @@ namespace Voss.EditorTools
             var video = BuildPerformanceScreens();
             var finalQuestion = BuildFinalQuestionTerminal();
             // The projector above the seats: at the very end it puts Voss back in the glass, for a moment.
-            var projectorLight = K.SpotLight(root.Find("FinalExperiment"), "RevealProjector", new Vector3(-17.6f, 4.6f, -2.5f),
-                ChamberAt + new Vector3(0f, 1.3f, 0f), new Color(0.9f, 0.95f, 1f), 7f, 14f, 22f);
+            var projectorLight = K.SpotLight(root.Find("FinalExperiment"), "RevealProjector", new Vector3(-17.2f, 6.6f, -2.5f),
+                ChamberAt + new Vector3(0f, 1.3f, 0f), new Color(0.9f, 0.95f, 1f), 10f, 26f, 12f);
             BuildSilhouetteEvent(root.Find("HallLights/HallLight_S").GetComponent<Light>());
 
             // MEMORY keypad, beside MEMORY's door in the hall.
@@ -162,7 +162,7 @@ namespace Voss.EditorTools
             var roomLights = new[] { "PERCEPTIONRoom/PerceptionLight_A", "REASONRoom/ScaleLight", "MEMORYRoom/MemoryLight_A" };
             for (int i = 0; i < 3; i++)
                 zones.AddZone(RoomNames[i], new Bounds(new Vector3(RoomOrigin[i].x, 2.5f, 14.5f), new Vector3(9.5f, 6f, 21f)), Lights(roomLights[i]));
-            zones.AddZone("Final", new Bounds(new Vector3(-23f, 2.5f, -2.5f), new Vector3(16f, 6f, 10f)),
+            zones.AddZone("Final", new Bounds(new Vector3(-31f, 4f, -2.5f), new Vector3(31f, 9f, 20f)),
                 Lights("FinalExperiment/ChamberLight", "FinalExperiment/RevealProjector"));
         }
 
@@ -189,7 +189,7 @@ namespace Voss.EditorTools
             var dust = new Color(0.9f, 0.88f, 0.8f, 0.25f);
             K.Dust(root.Find("Entrance"), "Dust", new Vector3(0f, 2.5f, 0f), new Vector3(30f, 4.5f, 13f), 14f, dust);
             for (int i = 0; i < 3; i++) K.Dust(rooms[i], "Dust", new Vector3(0f, 2.2f, 17f), new Vector3(8f, 4f, 11f), 6f, dust);
-            K.Dust(root.Find("FinalExperiment"), "Dust", new Vector3(-23f, 2.4f, -2.5f), new Vector3(13f, 4.5f, 8.5f), 6f, dust);
+            K.Dust(root.Find("FinalExperiment"), "Dust", new Vector3(-31f, 3.5f, -2.5f), new Vector3(28f, 6.5f, 17f), 10f, dust);
 
             K.Group(root, "Soundscape").AddComponent<AmbientSoundscape>().Configure(
                 new[] { SfxId.Drip, SfxId.Drip, SfxId.Creak, SfxId.Creak, SfxId.Knock, SfxId.DistantSteps },
@@ -204,7 +204,7 @@ namespace Voss.EditorTools
 
             // Behind the hidden door: applause for a performance nobody is watching.
             var scares = K.Group(root, "Scares").transform;
-            var applauseAt = K.Group(scares, "ApplauseAhead", new Vector3(-22f, 1.5f, -3f));
+            var applauseAt = K.Group(scares, "ApplauseAhead", new Vector3(-27f, 1.6f, -2.5f));
             K.TriggerBox(scares, "ApplauseTrigger", new Vector3(-17.2f, 1.2f, -3f), new Vector3(1.6f, 2.4f, 2.4f)).gameObject
                 .AddComponent<ScareTrigger>().Configure(GameFlag.MetaCodeSolved, null, true, SfxId.Applause, applauseAt.transform, 1f, null);
             return hallWhispers.gameObject;
@@ -337,10 +337,9 @@ namespace Voss.EditorTools
 
             var zone = K.TriggerBox(hall, "ExitEntranceZone", new Vector3(0f, 1.2f, -4.8f), new Vector3(3.5f, 2.4f, 2.2f)).gameObject.AddComponent<PlayerTriggerZone>();
 
-            // Experiment terminal: large monitor on the south wall.
-            var monitor = K.Box(hall, "ExperimentTerminal", new Vector3(4.2f, 2.4f, -6.82f), new Vector3(3.4f, 1.9f, 0.16f), K.Mats.Screen);
-            K.Box(monitor.transform, "Bezel", new Vector3(0f, 0f, -0.1f), new Vector3(1.06f, 1.08f, 0.4f), K.Mats.BlackMetal, false);
-            var screen = K.Text3D(hall, "ExperimentTerminalText", "", new Vector3(4.2f, 2.4f, -6.72f), Vector3.forward, 0.17f, new Color(0.85f, 0.3f, 0.2f), TextAnchor.MiddleCenter, FontStyle.Bold, 48);
+            // Experiment terminal: a wall-mounted broadcast monitor on the south wall, text inside its glass.
+            var monitor = K.Monitor(hall, "ExperimentTerminal", new Vector3(4.2f, 2.3f, -6.75f), Vector3.forward, new Vector2(2.4f, 1.36f),
+                new Color(0.85f, 0.3f, 0.2f), 0.15f, out var screen);
             var terminal = monitor.AddComponent<TerminalController>();
             terminal.Configure(screen, null, LabEntranceSequence.MonitorText, "", "", 4, "");
 
@@ -420,26 +419,38 @@ namespace Voss.EditorTools
 
             var displays = new List<MirrorDisplay>
             {
-                Exhibit(grp, puzzle, "Antique Clock", new Vector3(dx - 4.2f, 0f, 14f), Vector3.right, false, BuildClock, "The hands have stopped at 7:14."),
-                Exhibit(grp, puzzle, "Voss Portrait", new Vector3(dx - 4.2f, 0f, 20f), Vector3.right, false, BuildPortrait, "Looking is automatic. Observing is a decision."),
+                // The two figures on the left wall are turned three-quarters toward their mirror (front
+                // along the wall, toward the door, angled into the glass): from the room the player sees
+                // the face of the clock or portrait and, beside it in the mirror, its reflection.
+                Exhibit(grp, puzzle, "Antique Clock", new Vector3(dx - 4.2f, 0f, 14f), Vector3.right, false, BuildClock, "The hands have stopped at 7:14.", MirrorFacingYaw),
+                Exhibit(grp, puzzle, "Voss Portrait", new Vector3(dx - 4.2f, 0f, 20f), Vector3.right, false, BuildPortrait, "Looking is automatic. Observing is a decision.", MirrorFacingYaw,
+                    "Looking is automatic.\nObserving is a decision."),
                 Exhibit(grp, puzzle, "Statue", new Vector3(dx, 0f, 23f), Vector3.back, false, BuildStatue, "A figure with one arm raised."),
                 Exhibit(grp, puzzle, "Plant", new Vector3(dx + 4.2f, 0f, 14f), Vector3.left, true, BuildPlant, "Every leaf leans the same way. Even in the glass."),
                 Exhibit(grp, puzzle, "Geometric Sculpture", new Vector3(dx + 4.2f, 0f, 20f), Vector3.left, false, BuildGeometry, "Two bars. One corner."),
             };
 
-            // Hidden compartment: a small brass cabinet on the east wall beside the Plant's mirror.
+            // Hidden compartment: a small wall cabinet on the east wall beside the Plant's mirror - a
+            // wooden case with brass trim and a velvet-lined back, closed by a brass door that drops away.
             var cab = K.Group(grp, "HiddenREADCompartment", new Vector3(dx + 4.2f, 1.35f, 16.6f));
-            K.Box(cab.transform, "Back", new Vector3(-0.02f, 0f, 0f), new Vector3(0.04f, 0.8f, 1.1f), K.Mats.Niche);
-            K.Box(cab.transform, "Top", new Vector3(-0.25f, 0.4f, 0f), new Vector3(0.5f, 0.04f, 1.1f), K.Mats.BlackMetal);
-            K.Box(cab.transform, "Bottom", new Vector3(-0.25f, -0.4f, 0f), new Vector3(0.5f, 0.04f, 1.1f), K.Mats.BlackMetal);
-            K.Box(cab.transform, "SideA", new Vector3(-0.25f, 0f, 0.55f), new Vector3(0.5f, 0.8f, 0.04f), K.Mats.BlackMetal);
-            K.Box(cab.transform, "SideB", new Vector3(-0.25f, 0f, -0.55f), new Vector3(0.5f, 0.8f, 0.04f), K.Mats.BlackMetal);
+            K.Box(cab.transform, "Back", new Vector3(-0.02f, 0f, 0f), new Vector3(0.04f, 0.8f, 1.1f), K.Mats.Velvet);
+            K.Box(cab.transform, "Top", new Vector3(-0.25f, 0.4f, 0f), new Vector3(0.5f, 0.04f, 1.1f), K.Mats.OldWood);
+            K.Box(cab.transform, "Bottom", new Vector3(-0.25f, -0.4f, 0f), new Vector3(0.5f, 0.04f, 1.1f), K.Mats.OldWood);
+            K.Box(cab.transform, "SideA", new Vector3(-0.25f, 0f, 0.55f), new Vector3(0.5f, 0.8f, 0.04f), K.Mats.OldWood);
+            K.Box(cab.transform, "SideB", new Vector3(-0.25f, 0f, -0.55f), new Vector3(0.5f, 0.8f, 0.04f), K.Mats.OldWood);
+            K.Box(cab.transform, "Cornice", new Vector3(-0.27f, 0.445f, 0f), new Vector3(0.56f, 0.05f, 1.2f), K.Mats.OldWood, false);
+            K.Box(cab.transform, "Plinth", new Vector3(-0.27f, -0.445f, 0f), new Vector3(0.56f, 0.05f, 1.2f), K.Mats.OldWood, false);
+            foreach (float tz in new[] { -0.575f, 0.575f })
+                K.Box(cab.transform, "TrimSide", new Vector3(-0.53f, 0f, tz), new Vector3(0.025f, 0.86f, 0.035f), K.Mats.Brass, false);
+            K.Box(cab.transform, "TrimTop", new Vector3(-0.53f, 0.43f, 0f), new Vector3(0.025f, 0.035f, 1.18f), K.Mats.Brass, false);
             var compartmentDoor = K.Box(cab.transform, "CompartmentDoor", new Vector3(-0.52f, 0f, 0f), new Vector3(0.05f, 0.84f, 1.14f), K.Mats.Brass);
-            var card = K.Group(cab.transform, "READCard", new Vector3(-0.2f, -0.2f, 0f));
-            K.Box(card.transform, "CardBody", Vector3.zero, new Vector3(0.006f, 0.12f, 0.18f), K.Mats.Card);
-            K.Text3D(card.transform, "Text", "READ", new Vector3(-0.004f, 0f, 0f), Vector3.left, 0.035f, new Color(0.1f, 0.08f, 0.06f), TextAnchor.MiddleCenter, FontStyle.Bold, 48);
+            // A recessed panel on the door (moves with it).
+            K.Box(compartmentDoor.transform, "DoorPanel", new Vector3(-0.55f, 0f, 0f), new Vector3(0.1f, 0.78f, 0.86f), K.Mats.OldWood, false);
+            var card = SealedEnvelope(cab.transform, "READEnvelope", new Vector3(-0.17f, -0.31f, 0f),
+                Quaternion.Euler(0f, 0f, 78f) * Quaternion.Euler(0f, 90f, 0f));
             card.AddComponent<EvidencePickup>().Configure(EvidenceIds.Read, "READ. One word. Nothing else on the card.");
-            K.PointLight(cab.transform, "CabinetLight", new Vector3(-0.3f, 0.2f, 0f), new Color(1f, 0.9f, 0.7f), 0.6f, 1.5f);
+            card.GetComponent<EvidencePickup>().ConfigureLetter("READ");
+            K.PointLight(cab.transform, "CabinetLight", new Vector3(-0.32f, 0.28f, 0f), new Color(1f, 0.86f, 0.62f), 0.75f, 1.4f);
 
             var lights = new List<Light>
             {
@@ -455,9 +466,16 @@ namespace Voss.EditorTools
             return puzzle;
         }
 
-        /// <summary>Niche in the wall, glass pane at the wall plane, pedestal + object in front, "reflection" copy behind.</summary>
+        /// <summary>Yaw (exhibit frame) that turns a figure's front from the room toward the door side and into its mirror.</summary>
+        private const float MirrorFacingYaw = 115f;
+
+        /// <summary>
+        /// Niche in the wall, glass pane at the wall plane, pedestal + object in front, "reflection" copy behind.
+        /// <paramref name="propYaw"/> turns the object on its pedestal (0 = facing the room);
+        /// <paramref name="pedestalLabel"/> is lettered on the pedestal's room side, independent of that turn.
+        /// </summary>
         private static MirrorDisplay Exhibit(Transform grp, PerceptionPuzzle puzzle, string id, Vector3 wallPoint, Vector3 normal,
-            bool impossible, Action<Transform> buildObject, string note)
+            bool impossible, Action<Transform> buildObject, string note, float propYaw = 0f, string pedestalLabel = null)
         {
             var ex = K.Group(grp, "Exhibit_" + id.Replace(" ", ""), wallPoint);
             var rot = Quaternion.LookRotation(normal, Vector3.up);
@@ -494,6 +512,10 @@ namespace Voss.EditorTools
             K.Box(objRoot.transform, "Pedestal", new Vector3(0f, 0.45f, 0f), new Vector3(0.6f, 0.9f, 0.6f), K.Mats.BlackMetal);
             var prop = K.Group(objRoot.transform, "Prop");
             buildObject(prop.transform);
+            prop.transform.localRotation = Quaternion.Euler(0f, propYaw, 0f);
+            if (!string.IsNullOrEmpty(pedestalLabel))
+                K.Text3D(objRoot.transform, "Inscription", pedestalLabel, new Vector3(0f, 0.6f, 0.31f), Vector3.forward, 0.035f,
+                    new Color(0.78f, 0.62f, 0.32f), TextAnchor.MiddleCenter, FontStyle.Italic, 48);
             var inspect = objRoot.AddComponent<InspectableObject>();
             inspect.Prompt = "Inspect";
             inspect.Note = note;
@@ -506,14 +528,41 @@ namespace Voss.EditorTools
             // (local z); the impossible one is flipped left-right instead, so its handedness is wrong.
             var refRoot = K.Group(t, "Reflection", new Vector3(0f, 0f, -1.2f));
             K.Box(refRoot.transform, "Pedestal", new Vector3(0f, 0.45f, 0f), new Vector3(0.6f, 0.9f, 0.6f), K.Mats.BlackMetal, false);
-            buildObject(refRoot.transform);
+            var refProp = K.Group(refRoot.transform, "Prop");
+            buildObject(refProp.transform);
+            refProp.transform.localRotation = Quaternion.Euler(0f, propYaw, 0f);
             foreach (var c in refRoot.GetComponentsInChildren<Collider>()) UnityEngine.Object.DestroyImmediate(c);
             refRoot.transform.localScale = impossible ? new Vector3(-1f, 1f, 1f) : new Vector3(1f, 1f, -1f);
             K.PointLight(t, "NicheLight", new Vector3(0f, 2.3f, -0.9f), new Color(0.75f, 0.85f, 1f), 0.8f, 3f);
+            // A narrow, shadowless key from above the room side picks out the object (and so its
+            // reflection) without lighting the whole wall.
+            var key = K.SpotLight(t, "ExhibitKey", new Vector3(0f, 3.4f, 2.4f), new Vector3(0f, 1.3f, 1.2f), new Color(0.86f, 0.9f, 1f), 2.2f, 5f, 34f);
+            key.shadows = LightShadows.None;
 
             var display = pane.AddComponent<MirrorDisplay>();
             display.Configure(id, impossible, refRoot.transform, pane.GetComponent<Renderer>(), puzzle);
             return display;
+        }
+
+        /// <summary>
+        /// A sealed letter: a black envelope (as Voss's first letter) with its flap folds and a red wax
+        /// seal marked V on its face (local +y). The collider is a little larger than the paper so it is
+        /// easy to look at.
+        /// </summary>
+        private static GameObject SealedEnvelope(Transform parent, string name, Vector3 pos, Quaternion rot)
+        {
+            var g = K.Group(parent, name, pos);
+            g.transform.localRotation = rot;
+            var t = g.transform;
+            K.Box(t, "Body", Vector3.zero, new Vector3(0.2f, 0.004f, 0.13f), K.Mats.Silhouette, false);
+            K.Box(t, "FlapA", new Vector3(-0.05f, 0.0025f, 0.03f), new Vector3(0.12f, 0.0015f, 0.004f), K.Mats.Grey, false).transform.localRotation = Quaternion.Euler(0f, 30f, 0f);
+            K.Box(t, "FlapB", new Vector3(0.05f, 0.0025f, 0.03f), new Vector3(0.12f, 0.0015f, 0.004f), K.Mats.Grey, false).transform.localRotation = Quaternion.Euler(0f, -30f, 0f);
+            K.Prim(t, "Seal", PrimitiveType.Cylinder, new Vector3(0f, 0.004f, 0f), new Vector3(0.036f, 0.003f, 0.036f), K.Mats.RedString, false);
+            K.Text3D(t, "SealV", "V", new Vector3(0f, 0.0075f, 0f), Vector3.up, 0.02f, new Color(0.3f, 0.02f, 0.02f), TextAnchor.MiddleCenter, FontStyle.Bold, 64, Vector3.forward);
+            var col = g.AddComponent<BoxCollider>();
+            col.center = new Vector3(0f, 0.006f, 0f);
+            col.size = new Vector3(0.24f, 0.03f, 0.17f);
+            return g;
         }
 
         // Object builders work in the exhibit's local frame: +z toward the room, +x along the wall.
@@ -537,8 +586,10 @@ namespace Voss.EditorTools
             // eyes offset so he looks slightly away
             K.Prim(r, "EyeL", PrimitiveType.Sphere, new Vector3(-0.02f, 1.53f, 0.2f), new Vector3(0.035f, 0.035f, 0.035f), K.Mats.Paper, false);
             K.Prim(r, "EyeR", PrimitiveType.Sphere, new Vector3(0.09f, 1.53f, 0.2f), new Vector3(0.035f, 0.035f, 0.035f), K.Mats.Paper, false);
+            // His top hat, as on the canonical figure, so the painted silhouette reads as the same man.
+            K.Prim(r, "HatBrim", PrimitiveType.Cylinder, new Vector3(0.01f, 1.68f, 0.1f), new Vector3(0.36f, 0.008f, 0.22f), K.Mats.Silhouette, false);
+            K.Prim(r, "HatCrown", PrimitiveType.Cylinder, new Vector3(0.01f, 1.76f, 0.1f), new Vector3(0.22f, 0.08f, 0.16f), K.Mats.Silhouette, false);
             K.Text3D(r, "Name", "E. VOSS", new Vector3(0f, 1.1f, 0.045f), Vector3.forward, 0.05f, new Color(0.78f, 0.62f, 0.32f), TextAnchor.MiddleCenter, FontStyle.Bold, 48);
-            K.Text3D(r, "Inscription", "Looking is automatic.\nObserving is a decision.", new Vector3(0f, 0.6f, 0.31f), Vector3.forward, 0.035f, new Color(0.78f, 0.62f, 0.32f), TextAnchor.MiddleCenter, FontStyle.Italic, 48);
         }
 
         private static void BuildStatue(Transform r)
@@ -636,19 +687,31 @@ namespace Voss.EditorTools
             }
             K.Box(boxRoot.transform, "KeyPlate", new Vector3(0f, 0.9f, -0.305f), new Vector3(0.06f, 0.08f, 0.006f), K.Mats.Brass, false);
             K.Box(boxRoot.transform, "Keyhole", new Vector3(0f, 0.9f, -0.31f), new Vector3(0.012f, 0.03f, 0.004f), K.Mats.Silhouette, false);
-            var lidPivot = K.Group(boxRoot.transform, "LidPivot", new Vector3(0f, 1.21f, 0.3f));
+            // A shallow velvet-lined tray under the lid, where the letter waits.
+            K.Box(boxRoot.transform, "Lining", new Vector3(0f, 1.202f, 0f), new Vector3(0.54f, 0.004f, 0.54f), K.Mats.Velvet, false);
+            foreach (float s2 in new[] { -1f, 1f })
+            {
+                K.Box(boxRoot.transform, "TrayRim", new Vector3(s2 * 0.28f, 1.225f, 0f), new Vector3(0.04f, 0.05f, 0.6f), K.Mats.BlackMetal, false);
+                K.Box(boxRoot.transform, "TrayRim", new Vector3(0f, 1.225f, s2 * 0.28f), new Vector3(0.52f, 0.05f, 0.04f), K.Mats.BlackMetal, false);
+            }
+            var lidPivot = K.Group(boxRoot.transform, "LidPivot", new Vector3(0f, 1.255f, 0.3f));
             K.Box(lidPivot.transform, "Lid", new Vector3(0f, 0.02f, -0.3f), new Vector3(0.62f, 0.04f, 0.62f), K.Mats.BlackMetal, false);
+            K.Box(lidPivot.transform, "LidTrim", new Vector3(0f, 0.042f, -0.3f), new Vector3(0.5f, 0.006f, 0.5f), K.Mats.Brass, false);
             K.Box(lidPivot.transform, "Lock", new Vector3(0f, -0.02f, -0.6f), new Vector3(0.08f, 0.08f, 0.04f), K.Mats.Brass, false);
-            var bcard = K.Group(boxRoot.transform, "BACKWARDSCard", new Vector3(0f, 1.21f, 0f));
-            K.Box(bcard.transform, "CardBody", Vector3.zero, new Vector3(0.18f, 0.004f, 0.11f), K.Mats.Card);
-            K.Text3D(bcard.transform, "Text", "BACKWARDS", new Vector3(0f, 0.003f, 0f), Vector3.up, 0.025f, new Color(0.1f, 0.08f, 0.06f), TextAnchor.MiddleCenter, FontStyle.Bold, 48, Vector3.forward);
+            var bcard = SealedEnvelope(boxRoot.transform, "BACKWARDSEnvelope", new Vector3(0f, 1.207f, 0f), Quaternion.Euler(0f, 12f, 0f));
             bcard.AddComponent<EvidencePickup>().Configure(EvidenceIds.Backwards, "BACKWARDS. The box held a word, not a key.");
+            bcard.GetComponent<EvidencePickup>().ConfigureLetter("BACKWARDS");
+            var boxLight = K.SpotLight(boxRoot.transform, "BoxLight", new Vector3(0.3f, 2.5f, -0.7f), new Vector3(0f, 1.2f, 0f), new Color(1f, 0.82f, 0.6f), 1.6f, 3.5f, 32f);
+            boxLight.shadows = LightShadows.None;
             var boxCtrl = body.AddComponent<BlackBoxController>();
             boxCtrl.Configure(lidPivot.transform, bcard);
 
             // Equation display on the north wall
-            K.Box(grp, "EquationDisplay", new Vector3(dx, 2.4f, 22.82f), new Vector3(3.4f, 1.9f, 0.1f), K.Mats.Screen);
-            K.Text3D(grp, "EquationText", "MASK + MASK = 10\nMASK + KEY = 8\nKEY + BLACK BOX = 7\n\nBLACK BOX = ?", new Vector3(dx, 2.4f, 22.74f), Vector3.back, 0.22f, new Color(0.85f, 0.9f, 1f), TextAnchor.MiddleCenter, FontStyle.Bold, 48);
+            // Equation display: a wall-mounted monitor on the north wall.
+            K.Monitor(grp, "EquationDisplay", new Vector3(dx, 2.4f, 22.75f), Vector3.back, new Vector2(2.6f, 1.48f),
+                new Color(0.85f, 0.9f, 1f), 0.2f, out var equation);
+            equation.gameObject.name = "EquationText";
+            equation.text = "MASK + MASK = 10\nMASK + KEY = 8\nKEY + BLACK BOX = 7\n\nBLACK BOX = ?";
 
             // Answer terminal
             var term = K.Group(grp, "AnswerTerminal", new Vector3(dx - 3f, 0f, 19f));
@@ -683,10 +746,10 @@ namespace Voss.EditorTools
 
             var term = K.Group(grp, "FinalTerminal", new Vector3(dx, 0f, 17f));
             K.Box(term.transform, "Pedestal", new Vector3(0f, 0.5f, 0f), new Vector3(0.9f, 1.0f, 0.5f), K.Mats.BlackMetal);
-            var screenGroup = K.Group(term.transform, "Screen", new Vector3(0f, 1.45f, 0f));
-            screenGroup.transform.localRotation = Quaternion.Euler(-12f, 0f, 0f);
-            K.Box(screenGroup.transform, "ScreenBody", Vector3.zero, new Vector3(1.3f, 0.8f, 0.1f), K.Mats.Screen);
-            var screenText = K.Text3D(screenGroup.transform, "ScreenText", "", new Vector3(0f, 0f, -0.055f), Vector3.back, 0.06f, new Color(0.85f, 0.9f, 1f), TextAnchor.MiddleCenter, FontStyle.Bold, 48);
+            // A desk CRT on the pedestal, its face tipped back toward the player (who approaches from -z).
+            var screenGroup = K.Monitor(term.transform, "Screen", new Vector3(0f, 1.42f, 0f), Vector3.back, new Vector2(0.92f, 0.62f),
+                new Color(0.85f, 0.9f, 1f), 0.06f, out var screenText, true);
+            screenGroup.transform.localRotation = Quaternion.LookRotation(Vector3.back) * Quaternion.Euler(-12f, 0f, 0f);
             var terminal = screenGroup.AddComponent<TerminalController>();
             terminal.Configure(screenText, puzzle,
                 new[] { "FINAL TEST", "YOU ALREADY HAVE EVERYTHING YOU NEED.", "WHAT WAS THE FIRST THING I GAVE YOU?" },
@@ -732,24 +795,34 @@ namespace Voss.EditorTools
 
         // ======================================================= final experiment
 
-        private const float FinalH = 5f;
-        private static readonly Vector3 ChamberAt = new Vector3(-23f, 0f, -2.5f);
+        /// <summary>Ceiling height of the final theatre (the hall is 5 m; the theatre rises above it).</summary>
+        public const float FinalH = 8f;
+        /// <summary>Extent of the final theatre: x -46..-16 (the hall's west wall), z -12..7.</summary>
+        public static readonly Vector2 FinalMin = new Vector2(-46f, -12f), FinalMax = new Vector2(-16f, 7f);
+        private static readonly Vector3 ChamberAt = new Vector3(-37f, 0f, -2.5f);
 
         /// <summary>
-        /// The theatre behind the hall's west wall (x -30..-16, z -7..2). Until MEMORY is solved it does
-        /// not exist: its door is a section of the cracked wall, with no handle and no prompt. The finale
-        /// raises it. Inside: the glass chamber on a round stage in the middle of the room, two screens
-        /// with the recordings behind it, a few rows of seats, the principles on the north wall.
+        /// The theatre behind the hall's west wall (x -46..-16, z -12..7, 8 m high). Until MEMORY is
+        /// solved it does not exist: its door is a section of the cracked wall, with no handle and no
+        /// prompt. The finale raises it. Inside: the glass chamber on a round stage at the far end, two
+        /// screens with the recordings on the wall behind it, a full house of 216 curved seats facing the
+        /// chamber with a centre aisle that runs straight from the hidden door, side aisles along both
+        /// walls, and the principles high on the north wall.
         /// </summary>
         private static DoorController BuildFinalRoom(out GameObject[] principles, out List<Light> lights, out Transform chamber, out GameObject chamberProjection)
         {
             var hall = root.Find("Entrance");
             var f = K.Group(root, "FinalExperiment").transform;
             var wall = K.Mats.Cracked;
-            K.FloorAndCeiling(f, "Final", new Vector2(-30f, -7f), new Vector2(-16f, 2f), FinalH, K.Mats.Marble, K.Mats.NavyCeiling);
-            K.Wall(f, "Final_N", true, 2f, -30f, -16f, FinalH, wall);
-            K.Wall(f, "Final_W", false, -30f, -7f, 2f, FinalH, wall);
-            K.Wall(f, "Final_S", true, -7f, -30f, -16f, FinalH, wall);
+            float x0 = FinalMin.x, x1 = FinalMax.x, z0 = FinalMin.y, z1 = FinalMax.y;
+            K.FloorAndCeiling(f, "Final", FinalMin, FinalMax, FinalH, K.Mats.Marble, K.Mats.NavyCeiling);
+            K.Wall(f, "Final_N", true, z1, x0, x1, FinalH, wall);
+            K.Wall(f, "Final_W", false, x0, z0, z1, FinalH, wall);
+            K.Wall(f, "Final_S", true, z0, x0, x1, FinalH, wall);
+            // East side: the hall's west wall (z -7..7, 5 m) closes most of it; the theatre adds the part
+            // south of the hall and the band above the hall's ceiling.
+            K.Segment(f, "Final_E_South", false, x1, z0, -7f, 0f, FinalH, wall);
+            K.Segment(f, "Final_E_Upper", false, x1, -7f, z1, H, FinalH, wall);
 
             // The hidden door: a slab of the hall wall itself (built in the hall's space so its texture
             // continues the wall's), a hair thinner so it can slide up into the wall above it.
@@ -774,59 +847,107 @@ namespace Voss.EditorTools
             burst.emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 220), new ParticleSystem.Burst(0.6f, 120) });
             doorGo.AddComponent<HiddenDoorFx>().Configure(door, burst, new List<Light>());
 
+            BuildTheatreDoorSurround(f);
             chamber = BuildGlassChamber(f, out chamberProjection);
 
+            var warm = new Color(1f, 0.82f, 0.62f);
+            var red = new Color(1f, 0.12f, 0.08f);
             lights = new List<Light>
             {
-                K.PointLight(f, "FinalLight_A", new Vector3(-18.6f, 4.5f, -3f), new Color(1f, 0.82f, 0.62f), 1.0f, 8f),
-                K.PointLight(f, "FinalLight_B", new Vector3(-27.6f, 4.4f, -2.5f), Cold, 0.7f, 7f),
-                K.SpotLight(f, "ChamberLight", ChamberAt + new Vector3(0f, 4.85f, 0f), ChamberAt + new Vector3(0f, 0.3f, 0f), new Color(0.75f, 0.85f, 1f), 5f, 7f, 50f),
-                K.PointLight(f, "FinalRed_N", new Vector3(-18.5f, 3f, 1.3f), new Color(1f, 0.12f, 0.08f), 1.2f, 5f),
-                K.PointLight(f, "FinalRed_S", new Vector3(-27.5f, 3f, -6.3f), new Color(1f, 0.12f, 0.08f), 1.0f, 5f),
+                K.PointLight(f, "FinalLight_A", new Vector3(-21f, FinalH - 0.45f, -2.5f), warm, 1.3f, 13f),
+                K.PointLight(f, "FinalLight_B", new Vector3(-33f, FinalH - 0.45f, -2.5f), Cold, 0.9f, 12f),
+                K.SpotLight(f, "ChamberLight", ChamberAt + new Vector3(0f, FinalH - 0.2f, 0f), ChamberAt + new Vector3(0f, 0.3f, 0f), new Color(0.75f, 0.85f, 1f), 6f, 10f, 40f),
+                K.PointLight(f, "FinalRed_N", new Vector3(-27f, 3.2f, z1 - 0.7f), red, 1.2f, 7f),
+                K.PointLight(f, "FinalRed_S", new Vector3(-27f, 3.2f, z0 + 0.7f), red, 1.0f, 7f),
+                K.PointLight(f, "HouseGlow", new Vector3(-27f, 5.5f, -2.5f), warm, 0.55f, 12f),
             };
+            foreach (var l in lights) if (l.type == LightType.Point) l.shadows = LightShadows.None;
 
-            // Three short rows of seats facing the chamber, an aisle down the middle from the door.
-            for (int row = 0; row < 3; row++)
-                foreach (float z in new[] { -6.2f, -5.4f, -4.6f, -1.55f, -0.75f, 0.05f, 0.85f })
-                {
-                    if (row == 1 && Mathf.Approximately(z, -0.75f)) continue; // one seat is missing
-                    Seat(f, new Vector3(-19.8f + row * 1.2f, 0f, z));
-                }
+            BuildFinalSeating(f);
 
-            // Curtains: either side of the screens, and along the side walls.
-            foreach (float z in new[] { -6.55f, 1.55f })
-                K.SurfaceBox(f, "Curtain_W", new Vector3(-29.75f, 2.5f, z), new Vector3(0.14f, 5f, 0.8f), K.Mats.Curtain, false);
-            K.SurfaceBox(f, "Pelmet", new Vector3(-29.75f, 4.7f, -2.5f), new Vector3(0.18f, 0.6f, 9f), K.Mats.Curtain, false);
-            foreach (float x in new[] { -28.8f, -26.2f, -19.8f, -17.2f })
+            // Proscenium framing the chamber and the screens: curtains at either side, a pelmet above.
+            foreach (float z in new[] { z0 + 1.1f, z1 - 1.1f })
+                K.SurfaceBox(f, "Curtain_W", new Vector3(x0 + 0.25f, FinalH * 0.5f, z), new Vector3(0.14f, FinalH, 1.8f), K.Mats.Curtain, false);
+            K.SurfaceBox(f, "Pelmet", new Vector3(x0 + 0.25f, FinalH - 0.45f, -2.5f), new Vector3(0.18f, 0.9f, z1 - z0), K.Mats.Curtain, false);
+            foreach (float z in new[] { -10.2f, 5.2f })
             {
-                K.SurfaceBox(f, "Curtain_N", new Vector3(x, 2.5f, 1.78f), new Vector3(0.9f, 5f, 0.14f), K.Mats.Curtain, false);
-                K.SurfaceBox(f, "Curtain_S", new Vector3(x, 2.5f, -6.78f), new Vector3(0.9f, 5f, 0.14f), K.Mats.Curtain, false);
+                K.SurfaceBox(f, "ProsceniumPillar", new Vector3(-40.5f, FinalH * 0.5f, z), new Vector3(0.6f, FinalH, 0.6f), K.Mats.OldWood);
+                K.Box(f, "ProsceniumCap", new Vector3(-40.5f, 0.1f, z), new Vector3(0.72f, 0.2f, 0.72f), K.Mats.Gold, false);
             }
-            K.Box(f, "Trim_N", new Vector3(-23f, 4.2f, 1.83f), new Vector3(14f, 0.06f, 0.04f), K.Mats.Gold, false);
-            K.Box(f, "Trim_S", new Vector3(-23f, 4.2f, -6.83f), new Vector3(14f, 0.06f, 0.04f), K.Mats.Gold, false);
+            K.SurfaceBox(f, "ProsceniumArch", new Vector3(-40.5f, FinalH - 0.6f, -2.5f), new Vector3(0.6f, 1.2f, 15.4f), K.Mats.OldWood, false);
+            K.Box(f, "ProsceniumTrim", new Vector3(-40.18f, FinalH - 1.22f, -2.5f), new Vector3(0.04f, 0.06f, 15.4f), K.Mats.Gold, false);
+            // Side walls: drapes between the house lamps, a gilt rail at dado height and one at the cornice.
+            for (float x = -38f; x <= -18f; x += 5f)
+            {
+                K.SurfaceBox(f, "Curtain_N", new Vector3(x, FinalH * 0.5f, z1 - 0.22f), new Vector3(1.2f, FinalH, 0.14f), K.Mats.Curtain, false);
+                K.SurfaceBox(f, "Curtain_S", new Vector3(x, FinalH * 0.5f, z0 + 0.22f), new Vector3(1.2f, FinalH, 0.14f), K.Mats.Curtain, false);
+            }
+            float cx = (x0 + x1) * 0.5f, len = x1 - x0;
+            foreach (float y in new[] { 1.1f, FinalH - 1.4f })
+            {
+                K.Box(f, "Trim_N", new Vector3(cx, y, z1 - 0.17f), new Vector3(len, 0.06f, 0.04f), K.Mats.Gold, false);
+                K.Box(f, "Trim_S", new Vector3(cx, y, z0 + 0.17f), new Vector3(len, 0.06f, 0.04f), K.Mats.Gold, false);
+            }
 
-            // The three principles, one under another on the north wall, in test order.
+            // The three principles, one under another high on the north wall, in test order.
             var words = FinalInvestigationController.FinalWords;
             var color = new Color(0.9f, 0.85f, 0.7f);
+            float pz = z1 - 0.17f, px = -30f;
             principles = new[]
             {
-                K.Text3D(f, "Principle_Perception", words[0], new Vector3(-23f, 3.5f, 1.83f), Vector3.back, 0.2f, color, TextAnchor.MiddleCenter, FontStyle.Bold).gameObject,
-                K.Text3D(f, "Principle_Reason", words[1], new Vector3(-23f, 3.0f, 1.83f), Vector3.back, 0.2f, color, TextAnchor.MiddleCenter, FontStyle.Bold).gameObject,
-                K.Text3D(f, "Principle_Memory", words[2], new Vector3(-23f, 2.5f, 1.83f), Vector3.back, 0.2f, color, TextAnchor.MiddleCenter, FontStyle.Bold).gameObject,
+                K.Text3D(f, "Principle_Perception", words[0], new Vector3(px, 6.0f, pz), Vector3.back, 0.32f, color, TextAnchor.MiddleCenter, FontStyle.Bold).gameObject,
+                K.Text3D(f, "Principle_Reason", words[1], new Vector3(px, 5.3f, pz), Vector3.back, 0.32f, color, TextAnchor.MiddleCenter, FontStyle.Bold).gameObject,
+                K.Text3D(f, "Principle_Memory", words[2], new Vector3(px, 4.6f, pz), Vector3.back, 0.32f, color, TextAnchor.MiddleCenter, FontStyle.Bold).gameObject,
             };
             foreach (var p in principles) p.SetActive(false);
             return door;
         }
 
-        private static void Seat(Transform parent, Vector3 at)
+        /// <summary>
+        /// 12 curved rows of 18 seats (216), generated by <see cref="TheatreSeating"/> and turned to face
+        /// the glass chamber. The group is rotated so its rows run toward the hidden door: the centre
+        /// aisle lines up with the doorway, a cross aisle stays clear in front of the door, and the side
+        /// aisles run along both walls. A carpet runner marks the centre aisle.
+        /// </summary>
+        private static void BuildFinalSeating(Transform f)
         {
-            var seat = K.Group(parent, "Seat", at).transform;
-            seat.localRotation = Quaternion.Euler(0f, -90f, 0f); // facing the chamber (-x)
-            K.Box(seat, "Base", new Vector3(0f, 0.22f, 0f), new Vector3(0.5f, 0.44f, 0.5f), K.Mats.BlackMetal);
-            K.SurfaceBox(seat, "Cushion", new Vector3(0f, 0.5f, 0.02f), new Vector3(0.52f, 0.12f, 0.48f), K.Mats.Velvet, false);
-            K.SurfaceBox(seat, "Back", new Vector3(0f, 0.85f, 0.26f), new Vector3(0.52f, 0.7f, 0.1f), K.Mats.Velvet, false);
-            K.Box(seat, "ArmL", new Vector3(-0.28f, 0.6f, 0f), new Vector3(0.05f, 0.08f, 0.5f), K.Mats.Brass, false);
-            K.Box(seat, "ArmR", new Vector3(0.28f, 0.6f, 0f), new Vector3(0.05f, 0.08f, 0.5f), K.Mats.Brass, false);
+            var go = K.Group(f, "Seats", ChamberAt);
+            go.transform.localRotation = Quaternion.Euler(0f, -90f, 0f); // local -z (away from the stage) runs east, to the door
+            var seating = go.AddComponent<TheatreSeating>();
+            seating.rowCount = 12;
+            seating.seatsPerRow = 18;
+            seating.rowSpacing = 1.0f;
+            seating.seatSpacing = 0.64f;
+            seating.aisleWidth = 2.2f;
+            seating.curvatureFocus = new Vector3(0f, 0f, 6f);
+            seating.frontRowRadius = 11f;
+            seating.stageTarget = new Vector3(0f, 1f, 0f);
+            seating.upholstery = K.Mats.Velvet;
+            seating.frame = K.Mats.OldWood;
+            seating.Generate();
+
+            // Runner down the centre aisle, from the door to the foot of the stage.
+            K.Box(f, "AisleRunner", new Vector3(-26f, 0.005f, ChamberAt.z), new Vector3(19f, 0.01f, 1.4f), K.Mats.Velvet, false);
+            K.Box(f, "AisleRunnerEdge_N", new Vector3(-26f, 0.008f, ChamberAt.z + 0.72f), new Vector3(19f, 0.012f, 0.04f), K.Mats.Gold, false);
+            K.Box(f, "AisleRunnerEdge_S", new Vector3(-26f, 0.008f, ChamberAt.z - 0.72f), new Vector3(19f, 0.012f, 0.04f), K.Mats.Gold, false);
+        }
+
+        /// <summary>
+        /// The theatre side of the hidden door: a plain wooden architrave and two drapes, so the opening
+        /// reads as the house's rear door rather than a hole in a wall.
+        /// </summary>
+        private static void BuildTheatreDoorSurround(Transform f)
+        {
+            float x = FinalMax.x - 0.2f, zc = HiddenDoorAt.z;
+            var s = K.Group(f, "HouseDoorSurround", new Vector3(x, 0f, zc)).transform;
+            foreach (float side in new[] { -1f, 1f })
+            {
+                K.Box(s, "Jamb", new Vector3(0f, 1.6f, side * 1.12f), new Vector3(0.12f, 3.2f, 0.22f), K.Mats.OldWood);
+                K.SurfaceBox(s, "Drape", new Vector3(-0.08f, 1.75f, side * 1.55f), new Vector3(0.08f, 3.5f, 0.6f), K.Mats.Curtain, false);
+            }
+            K.Box(s, "Head", new Vector3(0f, 3.25f, 0f), new Vector3(0.14f, 0.22f, 2.5f), K.Mats.OldWood, false);
+            K.Box(s, "HeadTrim", new Vector3(-0.08f, 3.13f, 0f), new Vector3(0.02f, 0.03f, 2.5f), K.Mats.Gold, false);
+            K.Text3D(s, "ExitSign", "EXIT", new Vector3(-0.09f, 3.6f, 0f), Vector3.left, 0.12f, new Color(0.9f, 0.25f, 0.18f), TextAnchor.MiddleCenter, FontStyle.Bold, 48);
         }
 
         /// <summary>
@@ -859,40 +980,42 @@ namespace Voss.EditorTools
             glow.SetColor("_EmissionColor", new Color(0.45f, 0.65f, 1f) * 0.9f);
             glow.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; // else URP strips _EMISSION
             UnityEditor.EditorUtility.SetDirty(glow);
-            var figure = K.Group(c, "ProjectedVoss", new Vector3(0f, y0, 0f));
-            K.Prim(figure.transform, "Body", PrimitiveType.Capsule, new Vector3(0f, 0.9f, 0f), new Vector3(0.45f, 0.9f, 0.45f), glow, false);
-            K.Prim(figure.transform, "Hat", PrimitiveType.Cylinder, new Vector3(0f, 1.9f, 0f), new Vector3(0.36f, 0.12f, 0.36f), glow, false);
-            K.Prim(figure.transform, "Brim", PrimitiveType.Cylinder, new Vector3(0f, 1.8f, 0f), new Vector3(0.5f, 0.02f, 0.5f), glow, false);
-            foreach (var r in figure.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            // The canonical Voss model (VossFigure), rendered as projector light: same face, hair, top hat,
+            // tailcoat and cape as everywhere else, only made of the translucent glow. Faces the seats (+x).
+            var figure = VossFigure.BuildProjection(c, "ProjectedVoss", new Vector3(0f, y0 + 0.08f, 0f), glow);
+            figure.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
             figure.SetActive(false);
             projection = figure;
             return c;
         }
 
         /// <summary>
-        /// Two screens on the west wall, either side of the chamber as seen from the seats: Camera A
-        /// (the audience) and Camera B (stage left), fed from a miniature stage far below the lab.
+        /// Two large screens on the west wall, behind the proscenium and either side of the chamber as seen
+        /// from the seats: Camera A (the audience) and Camera B (stage left), fed from a miniature stage far
+        /// below the lab.
         /// </summary>
         private static VideoInvestigationController BuildPerformanceScreens()
         {
             var f = root.Find("FinalExperiment");
             var group = K.Group(f, "PerformanceScreens");
-            const float x = -29.8f;
+            float x = FinalMin.x + 0.2f;
+            const float sy = 3.5f;
+            var screen = new Vector2(5.4f, 3.04f);
             var gold = new Color(0.78f, 0.62f, 0.32f);
             var surfaces = new Renderer[2];
             var captions = new TextMesh[2];
             var titles = new[] { "CAMERA A — AUDIENCE", "CAMERA B — STAGE LEFT" };
-            var zs = new[] { -4.8f, -0.2f };
+            var zs = new[] { -6.4f, 1.4f };
             for (int i = 0; i < 2; i++)
             {
                 float z = zs[i];
-                K.Box(group.transform, "ScreenFrame_" + (i == 0 ? "A" : "B"), new Vector3(x, 2.7f, z), new Vector3(0.14f, 2.12f, 3.62f), K.Mats.BlackMetal);
-                surfaces[i] = K.Quad(group.transform, "ScreenSurface_" + (i == 0 ? "A" : "B"), new Vector3(x + 0.08f, 2.7f, z), new Vector2(3.4f, 1.91f), Vector3.right, K.Mats.Screen).GetComponent<Renderer>();
-                K.Text3D(group.transform, "ScreenTitle_" + (i == 0 ? "A" : "B"), titles[i], new Vector3(x + 0.1f, 3.95f, z), Vector3.right, 0.15f, gold, TextAnchor.MiddleCenter, FontStyle.Bold, 48);
-                captions[i] = K.Text3D(group.transform, "Caption_" + (i == 0 ? "A" : "B"), "", new Vector3(x + 0.1f, 1.38f, z), Vector3.right, 0.1f, gold, TextAnchor.MiddleCenter, FontStyle.Normal, 48);
-                captions[i].GetComponent<WorldText>().FitWithin(new Vector2(3.4f, 0.42f));
+                K.Box(group.transform, "ScreenFrame_" + (i == 0 ? "A" : "B"), new Vector3(x, sy, z), new Vector3(0.14f, screen.y + 0.22f, screen.x + 0.22f), K.Mats.BlackMetal);
+                surfaces[i] = K.Quad(group.transform, "ScreenSurface_" + (i == 0 ? "A" : "B"), new Vector3(x + 0.08f, sy, z), screen, Vector3.right, K.Mats.Screen).GetComponent<Renderer>();
+                K.Text3D(group.transform, "ScreenTitle_" + (i == 0 ? "A" : "B"), titles[i], new Vector3(x + 0.1f, sy + screen.y * 0.5f + 0.4f, z), Vector3.right, 0.22f, gold, TextAnchor.MiddleCenter, FontStyle.Bold, 48);
+                captions[i] = K.Text3D(group.transform, "Caption_" + (i == 0 ? "A" : "B"), "", new Vector3(x + 0.1f, sy - screen.y * 0.5f - 0.38f, z), Vector3.right, 0.14f, gold, TextAnchor.MiddleCenter, FontStyle.Normal, 48);
+                captions[i].GetComponent<WorldText>().FitWithin(new Vector2(screen.x, 0.5f));
             }
-            K.Poster(group.transform, "PerformanceTitle", "THE IMPOSSIBLE EXIT\nRECONSTRUCTION", new Vector3(x + 0.1f, 4.4f, -2.5f), Vector3.right, new Vector2(2.6f, 0.8f), new Color(0.1f, 0.08f, 0.06f), K.Mats.OldPaper);
+            K.Poster(group.transform, "PerformanceTitle", "THE IMPOSSIBLE EXIT\nRECONSTRUCTION", new Vector3(x + 0.1f, 6.2f, -2.5f), Vector3.right, new Vector2(3.4f, 1.0f), new Color(0.1f, 0.08f, 0.06f), K.Mats.OldPaper);
 
             // Diorama far below the lab, rendered only by its two cameras.
             var d = K.Group(root, "PerformanceDiorama", new Vector3(0f, -60f, 0f)).transform;
@@ -939,18 +1062,17 @@ namespace Voss.EditorTools
             return cam;
         }
 
-        /// <summary>The last terminal, at the front of the seats, its face turned to the aisle.</summary>
+        /// <summary>The last terminal, between the front row and the stage, its face turned to the aisle.</summary>
         private static FinalQuestionTerminal BuildFinalQuestionTerminal()
         {
             var f = root.Find("FinalExperiment");
             // Beside the aisle, turned toward it, so nothing stands between the seats and the chamber.
-            var t = K.Group(f, "FinalQuestionTerminal", new Vector3(-20.7f, 0f, -1.9f));
+            var t = K.Group(f, "FinalQuestionTerminal", new Vector3(-33.6f, 0f, -0.4f));
             t.transform.localRotation = Quaternion.Euler(0f, -45f, 0f);
             K.Box(t.transform, "Pedestal", new Vector3(0f, 0.5f, 0f), new Vector3(0.7f, 1.0f, 0.5f), K.Mats.BlackMetal);
-            var screen = K.Group(t.transform, "Screen", new Vector3(0f, 1.3f, 0f));
-            screen.transform.localRotation = Quaternion.Euler(-15f, 0f, 0f);
-            K.Box(screen.transform, "ScreenBody", Vector3.zero, new Vector3(1.0f, 0.6f, 0.1f), K.Mats.Screen);
-            K.Text3D(screen.transform, "ScreenText", "", new Vector3(0f, 0f, -0.055f), Vector3.back, 0.05f, new Color(0.85f, 0.3f, 0.2f), TextAnchor.MiddleCenter, FontStyle.Bold, 48);
+            var screen = K.Monitor(t.transform, "Screen", new Vector3(0f, 1.3f, 0f), Vector3.back, new Vector2(0.78f, 0.5f),
+                new Color(0.85f, 0.3f, 0.2f), 0.05f, out _, true);
+            screen.transform.localRotation = Quaternion.LookRotation(Vector3.back) * Quaternion.Euler(-15f, 0f, 0f);
             return screen.AddComponent<FinalQuestionTerminal>();
         }
     }

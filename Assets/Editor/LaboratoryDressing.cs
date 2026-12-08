@@ -70,7 +70,7 @@ namespace Voss.EditorTools
             foreach (var name in new[] { "FinalLight_A", "FinalLight_B" })
             {
                 var l = final != null ? final.Find(name) : null;
-                if (l != null) CagedBulb(final, l.GetComponent<Light>(), new Vector3(l.localPosition.x, hallCeiling, l.localPosition.z));
+                if (l != null) CagedBulb(final, l.GetComponent<Light>(), new Vector3(l.localPosition.x, LaboratoryBuilder.FinalH, l.localPosition.z));
             }
 
             // ------------------------------------------------------- pipework
@@ -82,8 +82,9 @@ namespace Voss.EditorTools
             Gauge(d, new Vector3(-7.5f, 1.95f, 6.36f));
             if (final != null)
             {
-                Pipe(final, new Vector3(-30f, 4.55f, 1.55f), new Vector3(-16f, 4.55f, 1.55f), 0.06f, K.Mats.Rust, Vector3.back);
-                Pipe(final, new Vector3(-30f, 4.75f, 1.57f), new Vector3(-16f, 4.75f, 1.57f), 0.035f, K.Mats.Steel, Vector3.back);
+                float pz = LaboratoryBuilder.FinalMax.y - 0.45f, py = LaboratoryBuilder.FinalH - 0.45f;
+                Pipe(final, new Vector3(LaboratoryBuilder.FinalMin.x, py, pz), new Vector3(-16f, py, pz), 0.06f, K.Mats.Rust, Vector3.back);
+                Pipe(final, new Vector3(LaboratoryBuilder.FinalMin.x, py + 0.2f, pz + 0.02f), new Vector3(-16f, py + 0.2f, pz + 0.02f), 0.035f, K.Mats.Steel, Vector3.back);
             }
 
             // --------------------------------------------------------- vents
@@ -104,7 +105,7 @@ namespace Voss.EditorTools
             var rnd = new System.Random(731);
             Stains(hall, rnd, 16, new Vector2(-15f, 15f), new Vector2(-6f, 6f));
             for (int i = 1; i < 3; i++) Stains(rooms[i], rnd, 4, new Vector2(-3.8f, 3.8f), new Vector2(11.5f, 22.5f));
-            if (final != null) Stains(final, rnd, 6, new Vector2(-29.5f, -16.5f), new Vector2(-6.5f, 1.5f));
+            if (final != null) Stains(final, rnd, 12, new Vector2(LaboratoryBuilder.FinalMin.x + 0.5f, -16.5f), new Vector2(LaboratoryBuilder.FinalMin.y + 0.5f, LaboratoryBuilder.FinalMax.y - 0.5f));
             Drain(hall, new Vector3(-3f, 0f, 1.5f));
             Drain(rooms[1], new Vector3(-1.5f, 0f, 21.5f));
 

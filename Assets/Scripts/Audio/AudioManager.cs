@@ -59,12 +59,69 @@ namespace Voss.Audio
             src.PlayOneShot(clip, vol * volumeScale);
         }
 
-        /// <summary>Positional one-shot for world feedback (doors, mechanisms).</summary>
+        /// <summary>
+        /// Positional one-shot for world feedback (doors, mechanisms, distant noises). Uses a small pool
+        /// of 3D sources with a soft logarithmic roll-off and a touch of pitch variation, instead of a
+        /// fresh default-settings source per call, so repeated sounds neither click nor shout.
+        /// </summary>
         public void PlayAt(SfxId id, Vector3 position, float volumeScale = 1f)
         {
             var clip = GetSfx(id, out float vol);
             if (clip == null) return;
-            AudioSource.PlayClipAtPoint(clip, position, vol * volumeScale);
+            var src = GetFreePositionalSource();
+            src.transform.position = position;
+            src.pitch = Random.Range(0.96f, 1.04f);
+            src.clip = clip;
+            src.volume = vol * volumeScale;
+            src.Play();
+        }
+
+        // ------------------------------------------------------------ footsteps
+
+        private const int FootstepVariants = 5;
+        private readonly Dictionary<int, AudioClip> footstepCache = new Dictionary<int, AudioClip>();
+
+        public int FootstepVariantCount => FootstepVariants;
+
+        /// <summary>
+        /// One footstep variant for a surface. A clip assigned to the library's Footstep slot wins (the
+        /// caller varies its pitch and level); otherwise a soft procedural step for that surface.
+        /// </summary>
+        public AudioClip GetFootstep(FootSurface surface, int variant, out float volume)
+        {
+            volume = 1f;
+            if (library != null && library.TryGetSfx(SfxId.Footstep, out var libClip, out volume)) return libClip;
+            int key = (int)surface * 16 + Mathf.Abs(variant % FootstepVariants);
+            if (!footstepCache.TryGetValue(key, out var clip))
+            {
+                clip = ProceduralAudio.CreateFootstep(surface, key % 16);
+                footstepCache[key] = clip;
+            }
+            return clip;
+        }
+
+        // ---------------------------------------------------------- master fade
+
+        private Coroutine masterFade;
+
+        /// <summary>Fades everything (listener volume) - used around scene loads so sound never cuts.</summary>
+        public void FadeMaster(float target, float seconds)
+        {
+            if (masterFade != null) StopCoroutine(masterFade);
+            masterFade = StartCoroutine(MasterFadeRoutine(Mathf.Clamp01(target), seconds));
+        }
+
+        private IEnumerator MasterFadeRoutine(float target, float seconds)
+        {
+            float start = AudioListener.volume;
+            seconds = Mathf.Max(0.01f, seconds);
+            for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime)
+            {
+                AudioListener.volume = Mathf.Lerp(start, target, Mathf.SmoothStep(0f, 1f, t / seconds));
+                yield return null;
+            }
+            AudioListener.volume = target;
+            masterFade = null;
         }
 
         /// <summary>Raw clip for components that own their own AudioSource (loops, ticking props).</summary>
@@ -86,6 +143,35 @@ namespace Voss.Audio
         {
             foreach (var s in sfxSources) if (!s.isPlaying) return s;
             return sfxSources[0];
+        }
+
+        private const int PositionalVoices = 8;
+        private readonly List<AudioSource> positionalSources = new List<AudioSource>();
+        private int positionalCursor;
+
+        private AudioSource GetFreePositionalSource()
+        {
+            if (positionalSources.Count == 0)
+            {
+                for (int i = 0; i < PositionalVoices; i++)
+                {
+                    var go = new GameObject("PositionalVoice_" + i);
+                    go.transform.SetParent(transform, false);
+                    var s = go.AddComponent<AudioSource>();
+                    s.playOnAwake = false;
+                    s.spatialBlend = 1f;
+                    s.rolloffMode = AudioRolloffMode.Logarithmic;
+                    s.minDistance = 1.5f;
+                    s.maxDistance = 30f;
+                    s.spread = 60f;       // a little width, so close sounds do not jump between ears
+                    s.dopplerLevel = 0f;
+                    positionalSources.Add(s);
+                }
+            }
+            foreach (var s in positionalSources) if (s != null && !s.isPlaying) return s;
+            // All busy: steal the oldest in round-robin order.
+            positionalCursor = (positionalCursor + 1) % positionalSources.Count;
+            return positionalSources[positionalCursor];
         }
 
         // -------------------------------------------------------------- music
@@ -132,8 +218,9 @@ namespace Voss.Audio
             {
                 t += Time.unscaledDeltaTime;
                 float k = Mathf.Clamp01(t / seconds);
-                from.volume = Mathf.Lerp(fromStart, 0f, k);
-                to.volume = Mathf.Lerp(0f, targetVol, k);
+                // Equal-power curves: no dip in loudness halfway through the cross-fade.
+                from.volume = fromStart * Mathf.Cos(k * Mathf.PI * 0.5f);
+                to.volume = targetVol * Mathf.Sin(k * Mathf.PI * 0.5f);
                 yield return null;
             }
             from.Stop();
