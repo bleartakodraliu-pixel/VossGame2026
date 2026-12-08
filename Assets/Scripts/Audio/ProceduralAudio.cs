@@ -9,7 +9,9 @@ namespace Voss.Audio
     /// </summary>
     public static class ProceduralAudio
     {
-        private const int SampleRate = 44100;
+        // Phones synthesise at half rate: half the start-up CPU time and clip memory, and every sound
+        // here (drones, thumps, noise) lives well below 11 kHz.
+        private static readonly int SampleRate = Voss.Core.DeviceProfile.IsMobile ? 22050 : 44100;
 
         public static AudioClip CreateSfx(SfxId id)
         {
