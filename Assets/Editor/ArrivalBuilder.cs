@@ -10,9 +10,10 @@ using K = Voss.EditorTools.VossBuildKit;
 namespace Voss.EditorTools
 {
     /// <summary>
-    /// 01b_TheatreArrival: the Voss Theatre twenty years on. A small foyer, padded doors that open by
-    /// themselves, an empty house lit by a single ghost light, the glass chamber still on stage, and a
-    /// caged stage lift that a spotlight finds once the player is inside. Driven by TheatreArrivalSequence.
+    /// 01b_TheatreArrival: the Voss Theatre twenty years on. An open lobby with a wide arch into the
+    /// house (no doors, no lift: the way in is simply open), an empty house lit by a single ghost light,
+    /// the glass chamber still on stage, and a steel stage door that a spotlight finds once the player is
+    /// inside. Driven by TheatreArrivalSequence.
     /// </summary>
     public static class ArrivalBuilder
     {
@@ -33,23 +34,9 @@ namespace Voss.EditorTools
             K.Box(root, "Chain", new Vector3(13.82f, 1.3f, -19f), new Vector3(0.04f, 0.06f, 1.8f), K.Mats.Steel, false);
             K.PointLight(root, "ExitLight", new Vector3(13.4f, 3f, -19f), new Color(1f, 0.3f, 0.2f), 0.5f, 5f);
 
-            // Foyer behind the auditorium doors.
-            K.FloorAndCeiling(root, "Foyer", new Vector2(-3f, -26f), new Vector2(3f, -22f), 3.5f, K.Mats.Wood, K.Mats.Ceiling);
-            K.Wall(root, "Foyer_W", false, -3f, -26f, -22f, 3.5f, K.Mats.Wall);
-            K.Wall(root, "Foyer_E", false, 3f, -26f, -22f, 3.5f, K.Mats.Wall);
-            K.Wall(root, "Foyer_S", true, -26f, -3f, 3f, 3.5f, K.Mats.Wall);
-            K.Poster(root, "OldPoster", "E. VOSS\n\nTHE\nIMPOSSIBLE\nEXIT\n\nONE NIGHT ONLY", new Vector3(-2.83f, 1.8f, -24f), Vector3.right,
-                new Vector2(1.0f, 1.45f), new Color(0.7f, 0.55f, 0.3f), K.Mats.Velvet);
-            foreach (float x in new[] { -2.85f, 2.85f })
-            {
-                var sconce = K.PointLight(root, "FoyerSconce", new Vector3(x * 0.95f, 2.6f, -22.8f), new Color(1f, 0.7f, 0.42f), 0.7f, 5f);
-                sconce.gameObject.AddComponent<LightFlicker>().Configure(0.1f, new Vector2(4f, 10f), 0.3f);
-                K.Prim(root, "SconceGlass", PrimitiveType.Sphere, new Vector3(x, 2.6f, -22.8f), Vector3.one * 0.14f, K.Mats.AmberGlass, false);
-            }
-
-            // Padded double doors, hinged at the jambs; they open inward by themselves.
-            var left = DoorLeaf(root, "DoorLeft", new Vector3(-1.2f, 0f, -22f), 1f);
-            var right = DoorLeaf(root, "DoorRight", new Vector3(1.2f, 0f, -22f), -1f);
+            // The lobby: an open, generous room with a theatre arch into the house - no doors that open by
+            // themselves, no small box to stand in. The way in is simply open.
+            BuildLobby(root);
 
             // A ghost light: the single bulb theatres leave burning on an empty stage.
             var ghost = K.Group(root, "GhostLight", new Vector3(-2.4f, 1f, 3.6f)).transform;
@@ -71,23 +58,53 @@ namespace Voss.EditorTools
             var inside = K.TriggerBox(root, "InsideZone", new Vector3(0f, 1.2f, -19.6f), new Vector3(6f, 2.4f, 1.6f)).gameObject.AddComponent<PlayerTriggerZone>();
             var steps = K.Group(root, "FootstepsOnStage", new Vector3(-5f, 1.6f, 7f));
 
-            var player = K.Player(root, new Vector3(0f, 0f, -24.6f), 0f);
-            root.gameObject.AddComponent<TheatreArrivalSequence>().Configure(left, right, inside, doorZone, spot, steps.transform,
+            // In the lobby, facing the arch and, through it, the stage.
+            var player = K.Player(root, new Vector3(0f, 0f, -26.2f), 0f);
+            root.gameObject.AddComponent<TheatreArrivalSequence>().Configure(null, null, inside, doorZone, spot, steps.transform,
                 stageDoor, player.GetComponent<FirstPersonController>());
             root.gameObject.AddComponent<GameRestartController>();
         }
 
-        /// <summary>One padded leaf; side +1 means it extends toward +x from its hinge.</summary>
-        private static Transform DoorLeaf(Transform parent, string name, Vector3 hinge, float side)
+        /// <summary>
+        /// The lobby south of the house (x -5..5, z -28.5..-22): wainscot, an old poster, two sconces, and
+        /// the house entrance as an arch with a wooden surround and velvet portières tied back.
+        /// </summary>
+        private static void BuildLobby(Transform root)
         {
-            var pivot = K.Group(parent, name, hinge).transform;
-            K.Box(pivot, "Leaf", new Vector3(side * 0.6f, 1.6f, 0f), new Vector3(1.2f, 3.2f, 0.08f), K.Mats.Velvet);
-            for (int i = 0; i < 3; i++)
-                K.Box(pivot, "Button", new Vector3(side * 0.6f, 0.8f + i * 0.8f, -0.05f), new Vector3(0.9f, 0.03f, 0.02f), K.Mats.Brass, false);
-            K.Box(pivot, "PushPlate", new Vector3(side * 1.0f, 1.2f, -0.05f), new Vector3(0.1f, 0.4f, 0.02f), K.Mats.Brass, false);
-            K.Prim(pivot, "Porthole", PrimitiveType.Cylinder, new Vector3(side * 0.6f, 2.3f, 0f), new Vector3(0.32f, 0.045f, 0.32f), K.Mats.DarkGlass, false)
-                .transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            return pivot;
+            const float h = 4.2f, x0 = -5f, x1 = 5f, z0 = -28.5f, z1 = -22f;
+            var l = K.Group(root, "Lobby").transform;
+            K.FloorAndCeiling(l, "Lobby", new Vector2(x0, z0), new Vector2(x1, z1), h, K.Mats.Wood, K.Mats.Ceiling);
+            K.Wall(l, "Lobby_W", false, x0, z0, z1, h, K.Mats.Wall);
+            K.Wall(l, "Lobby_E", false, x1, z0, z1, h, K.Mats.Wall);
+            K.Wall(l, "Lobby_S", true, z0, x0, x1, h, K.Mats.Wall);
+            K.Box(l, "Runner", new Vector3(0f, 0.012f, -25.2f), new Vector3(2.2f, 0.024f, 6.4f), K.Mats.Velvet, false);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                K.Box(l, "Wainscot", new Vector3(side * (x1 - 0.1f), 0.6f, -25.25f), new Vector3(0.06f, 1.2f, 6.5f), K.Mats.OldWood, false);
+                K.Box(l, "WainscotRail", new Vector3(side * (x1 - 0.12f), 1.22f, -25.25f), new Vector3(0.08f, 0.05f, 6.5f), K.Mats.Brass, false);
+            }
+            K.Box(l, "Wainscot_S", new Vector3(0f, 0.6f, z0 + 0.1f), new Vector3(9.8f, 1.2f, 0.06f), K.Mats.OldWood, false);
+            K.Poster(l, "OldPoster", "E. VOSS\n\nTHE\nIMPOSSIBLE\nEXIT\n\nONE NIGHT ONLY", new Vector3(x0 + 0.17f, 1.9f, -25.2f), Vector3.right,
+                new Vector2(1.0f, 1.45f), new Color(0.7f, 0.55f, 0.3f), K.Mats.Velvet);
+
+            // The arch: wooden surround on the lobby side, brass trim, a lamp above.
+            float hw = TheatreBuilder.LobbyArchWidth * 0.5f, ah = TheatreBuilder.LobbyArchHeight;
+            var a = K.Group(l, "HouseArch", new Vector3(0f, 0f, z1 - 0.17f)).transform;
+            foreach (float side in new[] { -1f, 1f })
+            {
+                K.Box(a, "Pilaster", new Vector3(side * (hw + 0.16f), ah * 0.5f, 0f), new Vector3(0.32f, ah, 0.12f), K.Mats.OldWood, false);
+                K.Box(a, "PilasterBase", new Vector3(side * (hw + 0.16f), 0.15f, -0.02f), new Vector3(0.4f, 0.3f, 0.14f), K.Mats.Brass, false);
+                // Velvet portières on the house side of the opening, gathered back to the jambs.
+                K.SurfaceBox(l, "Portiere", new Vector3(side * (hw - 0.25f), ah * 0.5f, z1 + 0.25f), new Vector3(0.5f, ah, 0.12f), K.Mats.Curtain, false);
+                K.Box(l, "Tieback", new Vector3(side * (hw - 0.25f), 1.3f, z1 + 0.18f), new Vector3(0.56f, 0.05f, 0.18f), K.Mats.Brass, false);
+                var sconce = K.PointLight(l, "LobbySconce", new Vector3(side * (hw + 0.9f), 2.6f, z1 - 0.5f), new Color(1f, 0.7f, 0.42f), 0.75f, 5.5f);
+                sconce.gameObject.AddComponent<LightFlicker>().Configure(0.1f, new Vector2(4f, 10f), 0.3f);
+                K.Prim(l, "SconceGlass", PrimitiveType.Sphere, new Vector3(side * (hw + 0.9f), 2.6f, z1 - 0.22f), Vector3.one * 0.14f, K.Mats.AmberGlass, false);
+            }
+            K.Box(a, "Entablature", new Vector3(0f, ah + 0.18f, 0f), new Vector3(TheatreBuilder.LobbyArchWidth + 0.8f, 0.36f, 0.14f), K.Mats.OldWood, false);
+            K.Box(a, "Trim", new Vector3(0f, ah + 0.02f, -0.02f), new Vector3(TheatreBuilder.LobbyArchWidth + 0.6f, 0.04f, 0.16f), K.Mats.Brass, false);
+            K.Box(l, "Pelmet", new Vector3(0f, ah - 0.15f, z1 + 0.25f), new Vector3(TheatreBuilder.LobbyArchWidth, 0.3f, 0.14f), K.Mats.Curtain, false);
+            K.PointLight(l, "LobbyLight", new Vector3(0f, 3.8f, -26f), new Color(1f, 0.72f, 0.46f), 0.45f, 7f);
         }
 
         /// <summary>
