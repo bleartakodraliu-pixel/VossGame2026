@@ -68,7 +68,7 @@ namespace Voss.UI
             feedback = UIFactory.Label(card, "Feedback", "", 15, UIFactory.Danger);
             UIFactory.Place(feedback.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 62f), new Vector2(380f, 44f));
 
-            var cancel = UIFactory.Button(card, "Cancel", "STEP BACK  (ESC)", 15, Cancel);
+            var cancel = UIFactory.Button(card, "Cancel", VossInput.Hint("STEP BACK  (ESC)", "STEP BACK"), 15, Cancel);
             UIFactory.Place(cancel.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(200f, 40f));
 
             root.SetActive(false);

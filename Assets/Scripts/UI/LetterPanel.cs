@@ -152,7 +152,7 @@ namespace Voss.UI
             var primary = UIFactory.Button(bar, "Primary", "", 19, Primary, new Color(0.08f, 0.06f, 0.05f, 0.95f));
             UIFactory.Place(primary.GetComponent<RectTransform>(), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, -4f), new Vector2(250f, 42f));
             primaryLabel = primary.GetComponentInChildren<Text>();
-            var close = UIFactory.Button(bar, "Secondary", "[Esc]  Close", 19, Primary, new Color(0.08f, 0.06f, 0.05f, 0.95f));
+            var close = UIFactory.Button(bar, "Secondary", VossInput.Hint("[Esc]  Close", "CLOSE"), 19, Primary, new Color(0.08f, 0.06f, 0.05f, 0.95f));
             UIFactory.Place(close.GetComponent<RectTransform>(), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-266f, -4f), new Vector2(190f, 42f));
             secondary = close.gameObject;
 
@@ -169,7 +169,7 @@ namespace Voss.UI
             word.gameObject.SetActive(false);
             ticket.SetActive(true);
             barHint.text = "Read as long as you like.";
-            primaryLabel.text = "[Enter]  Take Letter";
+            primaryLabel.text = VossInput.Hint("[Enter]  Take Letter", "TAKE LETTER");
             secondary.SetActive(false);
             Begin(take, false);
         }
@@ -188,7 +188,7 @@ namespace Voss.UI
             word.gameObject.SetActive(true);
             ticket.SetActive(false);
             barHint.text = string.Empty;
-            primaryLabel.text = "[E]  Put Away";
+            primaryLabel.text = VossInput.Hint("[E]  Put Away", "PUT AWAY");
             secondary.SetActive(true);
             Begin(closed, animate);
         }

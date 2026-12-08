@@ -154,7 +154,7 @@ namespace Voss.Narrative
             gm?.Evidence.Discover(EvidenceIds.Letter);
             if (letter != null) letter.gameObject.SetActive(false);
             if (ticket != null) ticket.gameObject.SetActive(false);
-            gm?.Subtitles.Show("Added to evidence. (TAB to review)", 3f);
+            gm?.Subtitles.Show("Added to evidence. " + VossInput.Hint("(TAB to review)", "(EVIDENCE to review)"), 3f);
 
             done = true;
             busy = false;

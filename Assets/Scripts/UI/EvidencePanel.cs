@@ -56,7 +56,7 @@ namespace Voss.UI
             var flip = UIFactory.Button(card, "Flip", "TURN OVER", 15, Flip);
             UIFactory.Place(flip.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-40f, 30f), new Vector2(200f, 40f));
 
-            hint = UIFactory.Label(card, "Hint", "TAB / ESC to close", 13, UIFactory.Dim, TextAnchor.MiddleLeft);
+            hint = UIFactory.Label(card, "Hint", VossInput.Hint("TAB / ESC to close", "CLOSE (top left) to return"), 13, UIFactory.Dim, TextAnchor.MiddleLeft);
             UIFactory.Place(hint.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(28f, 24f), new Vector2(300f, 30f));
 
             root.SetActive(false);
