@@ -7,7 +7,7 @@ using Voss.UI;
 namespace Voss.Narrative
 {
     /// <summary>
-    /// ESC pause menu for gameplay scenes: Resume / Restart Experiment / Main Menu.
+    /// ESC (or the touch PAUSE button) pause menu for gameplay scenes: Resume / Restart Experiment / Main Menu.
     /// Restart goes through GameManager so every system resets from one place.
     /// </summary>
     public class GameRestartController : MonoBehaviour
@@ -15,6 +15,7 @@ namespace Voss.Narrative
         private PlayerInteractor player;
         private int modalClosedFrame = -1;
         private bool opening;
+        private bool modalOpenLastFrame;
 
         private void Start()
         {
@@ -28,7 +29,9 @@ namespace Voss.Narrative
             if (ui == null || gm == null) return;
 
             // Remember frames in which ESC was used for something else, so one press does one thing.
-            if (ui.IsModalOpen) { modalClosedFrame = Time.frameCount; return; }
+            // A Back press that just closed a panel (in UIManager, earlier or later this same frame)
+            // must not also reopen the pause menu: ignore it if a panel was open at the end of last frame.
+            if (ui.IsModalOpen || modalOpenLastFrame) { modalClosedFrame = Time.frameCount; return; }
             if (player != null && player.Inspection != null)
             {
                 if (player.Inspection.IsInspecting) { modalClosedFrame = Time.frameCount; return; }
@@ -36,9 +39,15 @@ namespace Voss.Narrative
             }
             if (modalClosedFrame == Time.frameCount) return;
             if (opening || gm.Transitions.IsTransitioning) return;
-            if (!VossInput.BackPressed()) return;
+            if (!VossInput.BackPressed() && !VossInput.PausePressed()) return;
 
             StartCoroutine(OpenNextFrame());
+        }
+
+        private void LateUpdate()
+        {
+            var ui = UIManager.Instance;
+            modalOpenLastFrame = ui != null && ui.IsModalOpen;
         }
 
         private IEnumerator OpenNextFrame()

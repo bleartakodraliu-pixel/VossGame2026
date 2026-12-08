@@ -59,6 +59,16 @@ namespace Voss.EditorTools
             StartPlay();
         }
 
+        /// <summary>Static and play checks on the scenes as they are (no rebuild); exits in batch mode.</summary>
+        public static void RunChecks()
+        {
+            exitWhenDone = Application.isBatchMode;
+            report.Clear(); passed = failed = 0;
+            try { StaticChecks(); }
+            catch (Exception e) { Check(false, "static phase threw " + e); }
+            StartPlay();
+        }
+
         [MenuItem("Voss/Tests/Static Checks (no rebuild)")]
         public static void RunStaticOnly()
         {
@@ -231,8 +241,13 @@ namespace Voss.EditorTools
 
         // ------------------------------------------------------------------ play checks
 
+        private enum Phase { Desktop, SwitchingToTouch, Touch }
+        private static Phase phase;
+
         private static void StartPlay()
         {
+            DeviceProfile.ForceMobile = false;
+            phase = Phase.Desktop;
             Open("02_VossLaboratory");
             routine = PlayRoutine();
             nextAt = 0f;
@@ -244,13 +259,33 @@ namespace Voss.EditorTools
 
         private static void Tick()
         {
-            if (EditorApplication.timeSinceStartup - bootTime > 300) { Check(false, "play phase TIMEOUT"); Finish(); return; }
+            if (EditorApplication.timeSinceStartup - bootTime > 480) { Check(false, "play phase TIMEOUT"); Finish(); return; }
+            if (phase == Phase.SwitchingToTouch)
+            {
+                // Second session: the same scene as a touch device (domain reload is off, so this
+                // static state survives leaving and re-entering Play).
+                if (EditorApplication.isPlaying) return;
+                Log("--- touch device session ---");
+                DeviceProfile.ForceMobile = true;
+                phase = Phase.Touch;
+                Open("02_VossLaboratory");
+                routine = TouchRoutine();
+                nextAt = 0f;
+                lastFrame = -1;
+                EditorApplication.isPlaying = true;
+                return;
+            }
             if (!EditorApplication.isPlaying || Time.frameCount == lastFrame) return;
             lastFrame = Time.frameCount;
             try
             {
                 if (Time.time < nextAt) return;
-                if (!routine.MoveNext()) { Finish(); return; }
+                if (!routine.MoveNext())
+                {
+                    if (phase == Phase.Desktop) { phase = Phase.SwitchingToTouch; EditorApplication.isPlaying = false; }
+                    else Finish();
+                    return;
+                }
                 nextAt = Time.time + routine.Current;
             }
             catch (Exception e) { Check(false, "play phase threw " + e); Finish(); }
@@ -259,6 +294,8 @@ namespace Voss.EditorTools
         private static void Finish()
         {
             EditorApplication.update -= Tick;
+            DeviceProfile.ForceMobile = null;
+            TouchControls.Clear();
             WriteReport();
             if (exitWhenDone) EditorApplication.Exit(failed == 0 ? 0 : 1);
             else EditorApplication.isPlaying = false;
@@ -327,6 +364,112 @@ namespace Voss.EditorTools
             var bar = ui != null ? FindDeep(ui, "CommandBar") as RectTransform : null;
             Check(paper != null && bar != null && !ScreenRect(paper).Overlaps(ScreenRect(bar)), "command bar sits outside the paper");
             letter.Close();
+        }
+
+        /// <summary>The same game on a (simulated) touch device: the on-screen controls drive everything.</summary>
+        private static IEnumerator<float> TouchRoutine()
+        {
+            Application.targetFrameRate = 60;
+            TouchControls.Clear();
+            yield return 2f;
+            var ui = UIManager.Instance;
+            var player = UnityEngine.Object.FindAnyObjectByType<FirstPersonController>();
+            var interactor = player.GetComponent<PlayerInteractor>();
+            var steps = player.GetComponent<FootstepAudio>();
+
+            Check(ui.Mobile != null && ui.transform.Find("MobileControls") != null, "touch: on-screen controls are built on a touch device");
+            Check(Cursor.lockState == CursorLockMode.None, "touch: no pointer lock");
+            var scaler = ui.GetComponent<UnityEngine.UI.CanvasScaler>();
+            Check(scaler != null && Mathf.Approximately(scaler.matchWidthOrHeight, 1f), "touch: canvas fits the screen height (landscape phones)");
+            var keypadCard = ui.transform.Find("KeypadPanel/Card");
+            Check(keypadCard != null && keypadCard.localScale.x > 1.2f, $"touch: panel buttons enlarged toward thumb size (keypad x{keypadCard?.localScale.x:0.00})");
+
+            var perf = UnityEngine.Object.FindAnyObjectByType<MobilePerformance>();
+            var urp = QualitySettings.renderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+            Check(perf != null && urp != null && !urp.supportsHDR && urp.msaaSampleCount == 1 && urp.renderScale <= 0.85f && urp.name.Contains("(Mobile)"),
+                $"touch: mobile quality profile active (runtime URP copy, HDR off, MSAA off, render scale {urp?.renderScale:0.00})");
+            var volume = UnityEngine.Object.FindAnyObjectByType<Volume>();
+            bool grainOff = volume != null && (!volume.profile.TryGet<UnityEngine.Rendering.Universal.FilmGrain>(out var fg) || !fg.active);
+            Check(grainOff, "touch: film grain pass off on mobile (scene volume copy; the asset is unchanged)");
+            var asset = AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset>("Assets/Settings/Mobile_RPAsset.asset");
+            Check(asset != null && asset.supportsHDR, "touch: project URP asset itself left untouched");
+
+            // Joystick: walk forward; footsteps follow.
+            player.Teleport(new Vector3(0f, 1.05f, -2f), 90f);
+            yield return 1f;
+            Vector3 p0 = player.transform.position;
+            int s0 = steps.StepsPlayed;
+            TouchControls.Move = new Vector2(0f, 1f);
+            yield return 3f;
+            TouchControls.Move = Vector2.zero;
+            float moved = Vector3.Distance(Flat(player.transform.position), Flat(p0));
+            Check(moved > 3f && steps.StepsPlayed - s0 >= 3, $"touch: joystick moves the player ({moved:0.0} m, {steps.StepsPlayed - s0} footsteps)");
+
+            // Swipe look, then move and look at the same time (two fingers).
+            float yaw0 = player.transform.eulerAngles.y;
+            for (int i = 0; i < 30; i++) { TouchControls.AddLook(new Vector2(12f, 0f) * Screen.height / 1080f); yield return 0f; }
+            yield return 0.1f;
+            float turned = Mathf.Abs(Mathf.DeltaAngle(yaw0, player.transform.eulerAngles.y));
+            Check(turned > 5f, $"touch: swipe turns the view ({turned:0.0} deg)");
+            player.Teleport(new Vector3(0f, 1.05f, -2f), 90f);
+            yield return 0.5f;
+            p0 = player.transform.position; yaw0 = player.transform.eulerAngles.y;
+            TouchControls.Move = new Vector2(0f, 1f);
+            for (int i = 0; i < 60; i++) { TouchControls.AddLook(new Vector2(6f, 0f) * Screen.height / 1080f); yield return 0f; }
+            TouchControls.Move = Vector2.zero;
+            moved = Vector3.Distance(Flat(player.transform.position), Flat(p0));
+            turned = Mathf.Abs(Mathf.DeltaAngle(yaw0, player.transform.eulerAngles.y));
+            Check(moved > 0.5f && turned > 5f, $"touch: multitouch move + look together ({moved:0.0} m, {turned:0.0} deg)");
+
+            // Contextual USE: look at the stage plan in the final theatre, use it, put it down with BACK.
+            player.Teleport(new Vector3(-17.4f, 1.05f, 0.4f), 90f);
+            yield return 1f;
+            var useBtn = ui.transform.Find("MobileControls/Use")?.gameObject;
+            Check(interactor.CurrentTarget != null && useBtn != null && useBtn.activeInHierarchy,
+                $"touch: USE button appears for the object in view (\"{interactor.CurrentVerb}\")");
+            TouchControls.Press(TouchButton.Interact);
+            yield return 1.2f;
+            Check(interactor.Inspection.IsInspecting, "touch: USE examines the object");
+            var backBtn = ui.transform.Find("MobileControls/Back")?.gameObject;
+            Check(backBtn != null && backBtn.activeInHierarchy, "touch: BACK button shown while examining");
+            TouchControls.Press(TouchButton.Back);
+            yield return 1.2f;
+            Check(!interactor.Inspection.IsInspecting, "touch: BACK puts the object down");
+
+            // PAUSE opens the pause menu; CLOSE resumes.
+            yield return 0.5f;
+            TouchControls.Press(TouchButton.Pause);
+            yield return 0.5f;
+            Check(ui.Choice.IsOpen, "touch: PAUSE opens the pause menu");
+            TouchControls.Press(TouchButton.Back);
+            yield return 0.5f;
+            Check(!ui.Choice.IsOpen, "touch: CLOSE resumes from the pause menu");
+
+            // EVIDENCE opens the evidence panel; CLOSE closes it.
+            ui.EvidenceEnabled = true;
+            TouchControls.Press(TouchButton.Evidence);
+            yield return 0.5f;
+            Check(ui.IsEvidenceOpen, "touch: EVIDENCE opens the evidence panel");
+            TouchControls.Press(TouchButton.Back);
+            yield return 0.5f;
+            Check(!ui.IsEvidenceOpen, "touch: CLOSE closes the evidence panel");
+
+            // Letter on touch: same envelope animation, touch wording, bar still off the paper.
+            var pp = UnityEngine.Object.FindAnyObjectByType<PerceptionPuzzle>();
+            string impossible = null;
+            foreach (var d in UnityEngine.Object.FindObjectsByType<MirrorDisplay>(FindObjectsInactive.Exclude)) if (d.IsImpossible) impossible = d.DisplayId;
+            pp.Submit(impossible);
+            yield return 2.5f;
+            FindDeep(GameObject.Find("VossLaboratory").transform, "READEnvelope").GetComponent<EvidencePickup>().Interact(interactor);
+            yield return 3f;
+            var letterUi = GameObject.Find("LetterPanel")?.transform;
+            var primary = letterUi != null ? FindDeep(letterUi, "Primary")?.GetComponentInChildren<UnityEngine.UI.Text>() : null;
+            var paper = letterUi != null ? FindDeep(letterUi, "Paper") as RectTransform : null;
+            var bar = letterUi != null ? FindDeep(letterUi, "CommandBar") as RectTransform : null;
+            Check(ui.Letter.IsOpen && primary != null && !primary.text.Contains("[") && paper != null && bar != null && !ScreenRect(paper).Overlaps(ScreenRect(bar)),
+                $"touch: letter opens with touch labels (\"{primary?.text}\") and the bar stays off the paper");
+            ui.Letter.Close();
+            yield return 0.2f;
         }
 
         private class Walk { public FirstPersonController player; public Vector3 start; public float yaw, targetX; public string label; }

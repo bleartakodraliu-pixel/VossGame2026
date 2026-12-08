@@ -55,7 +55,7 @@ namespace Voss.Interaction
                 ui.Letter.OpenEnvelope(letterContent, () =>
                 {
                     if (!string.IsNullOrEmpty(examineNote)) gm?.Subtitles.Show(examineNote, 3.5f);
-                    if (first) gm?.Subtitles.Show("Added to evidence. (TAB to review)", 2.5f);
+                    if (first) gm?.Subtitles.Show("Added to evidence. " + VossInput.Hint("(TAB to review)", "(EVIDENCE to review)"), 2.5f);
                 }, first);
                 return;
             }
@@ -64,7 +64,7 @@ namespace Voss.Interaction
                 taken = true;
                 gm?.Evidence.Discover(evidenceId);
                 gm?.Audio.Play(SfxId.Paper, 0.8f);
-                gm?.Subtitles.Show("Added to evidence. (TAB to review)", 2.5f);
+                gm?.Subtitles.Show("Added to evidence. " + VossInput.Hint("(TAB to review)", "(EVIDENCE to review)"), 2.5f);
                 if (hideAfterPickup) { gameObject.SetActive(false); return; }
             }
             player?.Inspection?.BeginInspection(transform, 1f, null, examineNote);

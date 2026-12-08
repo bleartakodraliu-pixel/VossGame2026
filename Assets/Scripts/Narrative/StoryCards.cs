@@ -13,7 +13,7 @@ namespace Voss.Narrative
     /// </summary>
     public static class StoryCards
     {
-        public const string SkipHint = "SPACE   skip";
+        public static string SkipHint => VossInput.Hint("SPACE   skip", "SKIP  (bottom right)");
 
         /// <param name="onLine">Called as each line begins (sound cues).</param>
         /// <param name="skipped">Set to true if the player skipped.</param>
