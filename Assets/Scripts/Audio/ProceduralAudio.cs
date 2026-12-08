@@ -26,7 +26,7 @@ namespace Voss.Audio
                 case SfxId.Projector:       return Build("sfx_projector", 1.5f, t => Noise(t) * 0.08f * Env(t, 0.3f, 1.2f) + Square(t, 24f) * 0.05f * Env(t, 0.2f, 1.3f));
                 case SfxId.Applause:        return Build("sfx_applause", 4.0f, t => Noise(t) * 0.18f * (0.6f + 0.4f * Mathf.PerlinNoise(t * 30f, 0.5f)) * Env(t, 0.8f, 3.0f));
                 case SfxId.Elevator:        return Build("sfx_elevator", 2.5f, t => Sine(t, 55f) * 0.3f * Env(t, 0.4f, 2.0f) + Noise(t) * 0.04f * Env(t, 0.5f, 2.0f));
-                case SfxId.Footstep:        return Build("sfx_step", 0.15f, t => Noise(t) * 0.25f * Env(t, 0.002f, 0.1f));
+                case SfxId.Footstep:        return CreateFootstep(FootSurface.Wood, 0);
                 case SfxId.VossVoice:       return Build("sfx_voice", 0.6f, t => Sine(t, 130f + 10f * Mathf.Sin(t * 12f)) * 0.12f * Env(t, 0.05f, 0.5f));
                 case SfxId.Click:           return Build("sfx_click", 0.08f, t => Square(t, 2000f) * 0.15f * Env(t, 0.001f, 0.05f));
                 case SfxId.Paper:           return Build("sfx_paper", 0.3f, t => Noise(t) * 0.12f * Env(t, 0.02f, 0.25f));
@@ -57,6 +57,60 @@ namespace Voss.Audio
                 default:
                     return null;
             }
+        }
+
+        // ----------------------------------------------------------- footsteps
+
+        /// <summary>
+        /// A soft, low-passed footstep for one surface: heel contact (muffled thump), then a quieter
+        /// roll onto the toe. Every variant uses its own noise seed and slightly different timing, so a
+        /// handful of variants never repeat mechanically. Peak level is deliberately low.
+        /// </summary>
+        public static AudioClip CreateFootstep(FootSurface surface, int variant)
+        {
+            var r = new System.Random(4099 + (int)surface * 97 + variant * 31);
+            float Rand(float a, float b) => a + (float)r.NextDouble() * (b - a);
+
+            // Surface character: noise brightness (one-pole coefficient), thump pitch and weight,
+            // optional resonance (a hollow board, a steel plate), overall level.
+            float bright, thumpHz, thump, ringHz = 0f, ring = 0f, ringDecay = 40f, level, scuff;
+            switch (surface)
+            {
+                case FootSurface.Carpet: bright = 0.05f; thumpHz = 75f; thump = 0.35f; level = 0.45f; scuff = 0.25f; break;
+                case FootSurface.Stone:  bright = 0.32f; thumpHz = 68f; thump = 0.30f; level = 0.62f; scuff = 0.55f; break;
+                case FootSurface.Metal:  bright = 0.22f; thumpHz = 82f; thump = 0.35f; ringHz = Rand(540f, 620f); ring = 0.08f; ringDecay = 28f; level = 0.55f; scuff = 0.35f; break;
+                default:                 bright = 0.16f; thumpHz = 95f; thump = 0.45f; ringHz = Rand(180f, 230f); ring = 0.10f; ringDecay = 55f; level = 0.6f; scuff = 0.4f; break; // wood
+            }
+            thumpHz *= Rand(0.9f, 1.1f);
+            float toeAt = Rand(0.055f, 0.085f);
+            float toeGain = Rand(0.35f, 0.55f) * scuff;
+            const float seconds = 0.26f;
+            int n = Mathf.CeilToInt(seconds * SampleRate);
+            var data = new float[n];
+            float lp1 = 0f, lp2 = 0f, peak = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SampleRate;
+                float white = (float)(r.NextDouble() * 2.0 - 1.0);
+                // Two cascaded one-pole low-passes: a muffled, cloth-and-sole texture, never a hiss.
+                lp1 += (white - lp1) * bright;
+                lp2 += (lp1 - lp2) * bright;
+                float heel = Mathf.Exp(-t * 55f) * Mathf.Clamp01(t / 0.004f);
+                float st = t - toeAt;
+                float toe = st > 0f ? Mathf.Exp(-st * 70f) * Mathf.Clamp01(st / 0.006f) : 0f;
+                float body = Mathf.Sin(2f * Mathf.PI * thumpHz * t) * Mathf.Exp(-t * 38f) * thump;
+                float res = ring > 0f ? Mathf.Sin(2f * Mathf.PI * ringHz * t) * Mathf.Exp(-t * ringDecay) * ring : 0f;
+                float v = lp2 * 3.2f * (heel + toe * toeGain) + body * Mathf.Clamp01(t / 0.003f) + res;
+                // Gentle tail fade so the clip never ends on a click.
+                v *= Mathf.Clamp01((seconds - t) / 0.04f);
+                data[i] = v;
+                peak = Mathf.Max(peak, Mathf.Abs(v));
+            }
+            float norm = peak > 0.0001f ? level / peak : 1f;
+            for (int i = 0; i < n; i++) data[i] = Mathf.Clamp(data[i] * norm, -1f, 1f);
+            var clip = AudioClip.Create($"sfx_step_{surface}_{variant}", n, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
         }
 
         // ---------------------------------------------------------- atmosphere

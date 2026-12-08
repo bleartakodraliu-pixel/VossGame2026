@@ -1,5 +1,4 @@
 using UnityEngine;
-using Voss.Audio;
 using Voss.Core;
 using Voss.UI;
 
@@ -16,13 +15,11 @@ namespace Voss.Player
         [SerializeField] private float maxPitch = 85f;
         [SerializeField] private bool movementEnabled = true;
         [SerializeField] private bool lookEnabled = true;
-        [SerializeField] private float footstepInterval = 0.55f;
 
         private CharacterController controller;
         private float pitch;
         private float yaw;
         private float verticalVelocity;
-        private float stepTimer;
         private bool controlLocked;
 
         public Transform CameraPivot => cameraPivot;
@@ -30,11 +27,15 @@ namespace Voss.Player
         public bool LookEnabled { get => lookEnabled; set => lookEnabled = value; }
         public bool IsSprinting { get; private set; }
         public bool IsMoving { get; private set; }
+        /// <summary>Automated tests only: when set, replaces keyboard movement input (x strafe, y forward).</summary>
+        public Vector2? DebugMoveInput { get; set; }
         public bool ControlLocked => controlLocked;
 
         private void Awake()
         {
             controller = GetComponent<CharacterController>();
+            // Footsteps follow the distance actually walked (see FootstepAudio), not a fixed timer.
+            if (GetComponent<FootstepAudio>() == null) gameObject.AddComponent<FootstepAudio>();
             if (cameraPivot == null && Camera.main != null && Camera.main.transform.IsChildOf(transform))
                 cameraPivot = Camera.main.transform;
             yaw = transform.eulerAngles.y;
@@ -87,7 +88,7 @@ namespace Voss.Player
             IsSprinting = false;
             if (!blocked && movementEnabled)
             {
-                Vector2 input = VossInput.Move();
+                Vector2 input = DebugMoveInput ?? VossInput.Move();
                 IsSprinting = input.sqrMagnitude > 0.01f && VossInput.SprintHeld();
                 float speed = IsSprinting ? Mathf.Max(moveSpeed, sprintSpeed) : moveSpeed;
                 move = (transform.right * input.x + transform.forward * input.y) * speed;
@@ -98,20 +99,6 @@ namespace Voss.Player
             else verticalVelocity += Physics.gravity.y * Time.deltaTime;
             move.y = verticalVelocity;
             controller.Move(move * Time.deltaTime);
-
-            HandleFootsteps(move);
-        }
-
-        private void HandleFootsteps(Vector3 move)
-        {
-            var planar = new Vector3(move.x, 0f, move.z);
-            if (planar.sqrMagnitude < 0.1f || !controller.isGrounded) { stepTimer = footstepInterval * 0.5f; return; }
-            stepTimer -= Time.deltaTime;
-            if (stepTimer <= 0f)
-            {
-                stepTimer = IsSprinting ? footstepInterval * 0.65f : footstepInterval;
-                GameManager.Instance?.Audio.Play(SfxId.Footstep, 0.35f);
-            }
         }
     }
 }
