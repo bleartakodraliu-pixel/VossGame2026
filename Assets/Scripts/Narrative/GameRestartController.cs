@@ -7,7 +7,7 @@ using Voss.UI;
 namespace Voss.Narrative
 {
     /// <summary>
-    /// ESC pause menu for gameplay scenes: Resume / Restart Experiment / Main Menu.
+    /// ESC (or the touch PAUSE button) pause menu for gameplay scenes: Resume / Restart Experiment / Main Menu.
     /// Restart goes through GameManager so every system resets from one place.
     /// </summary>
     public class GameRestartController : MonoBehaviour
@@ -36,7 +36,7 @@ namespace Voss.Narrative
             }
             if (modalClosedFrame == Time.frameCount) return;
             if (opening || gm.Transitions.IsTransitioning) return;
-            if (!VossInput.BackPressed()) return;
+            if (!VossInput.BackPressed() && !VossInput.PausePressed()) return;
 
             StartCoroutine(OpenNextFrame());
         }

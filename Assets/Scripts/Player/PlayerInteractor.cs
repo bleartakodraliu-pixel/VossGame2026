@@ -25,6 +25,8 @@ namespace Voss.Player
         public InspectionController Inspection => inspection;
         public FirstPersonController Controller => fps;
         public IInteractable CurrentTarget => current;
+        /// <summary>The current target's verb without keyboard wording ("Press E to enter" → "Enter"), for touch buttons.</summary>
+        public string CurrentVerb { get; private set; } = string.Empty;
 
         private void Awake()
         {
@@ -44,7 +46,7 @@ namespace Voss.Player
             if (inspection.IsInspecting)
             {
                 SetTarget(null, null);
-                ui.SetPrompt("Back: ESC / right click");
+                ui.SetPrompt(VossInput.Hint("Back: ESC / right click", "Drag to turn it over  ·  BACK to put it down"));
                 if (VossInput.BackPressed()) inspection.EndInspection();
                 return;
             }
@@ -66,7 +68,11 @@ namespace Voss.Player
                 if (verb != lastVerb)
                 {
                     lastVerb = verb;
-                    lastPrompt = string.IsNullOrEmpty(verb) ? string.Empty : verb.StartsWith("Press ") ? verb : $"[E]  {verb}";
+                    CurrentVerb = TouchVerb(verb);
+                    // On touch the USE button carries the verb; the centre prompt just names it.
+                    lastPrompt = string.IsNullOrEmpty(verb) ? string.Empty
+                        : VossInput.IsTouch ? CurrentVerb
+                        : verb.StartsWith("Press ") ? verb : $"[E]  {verb}";
                 }
                 ui.SetPrompt(lastPrompt);
                 ui.SetCrosshairHighlight(true);
@@ -81,6 +87,15 @@ namespace Voss.Player
                 ui.SetPrompt(string.Empty);
                 ui.SetCrosshairHighlight(false);
             }
+        }
+
+        private static string TouchVerb(string verb)
+        {
+            if (string.IsNullOrEmpty(verb)) return string.Empty;
+            const string press = "Press E to ";
+            if (verb.StartsWith(press)) verb = verb.Substring(press.Length);
+            else if (verb.StartsWith("Press ")) verb = verb.Substring(6);
+            return verb.Length > 0 ? char.ToUpperInvariant(verb[0]) + verb.Substring(1) : verb;
         }
 
         private void FindTarget()
