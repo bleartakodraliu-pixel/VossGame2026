@@ -1,4 +1,5 @@
 using UnityEngine;
+using Voss.Core;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using Voss.Player;
@@ -70,7 +71,8 @@ namespace Voss.Puzzles
             data.renderShadows = false;
             data.requiresColorOption = CameraOverrideOption.Off;
             data.requiresDepthOption = CameraOverrideOption.Off;
-            texture = new RenderTexture(768, 768, 24, RenderTextureFormat.ARGB32)
+            int size = DeviceProfile.IsMobile ? 512 : 768; // phones: a smaller reflection, still sharp at arm's length
+            texture = new RenderTexture(size, size, 24, RenderTextureFormat.ARGB32)
             {
                 name = "Mirror_" + transform.parent.name,
                 hideFlags = HideFlags.DontSave,
@@ -95,6 +97,9 @@ namespace Voss.Puzzles
             if (Vector3.Dot(normal, offset) <= 0.02f || offset.sqrMagnitude > 625f) return;
             if (!GeometryUtility.TestPlanesAABB(GeometryUtility.CalculateFrustumPlanes(source), surface.bounds)) return;
             if (!InLineOfSight(source.transform.position, normal)) return;
+
+            // Phones refresh reflections every other frame: half the cost, the lag is not visible.
+            if (DeviceProfile.IsMobile && (Time.frameCount & 1) == 1 && texture != null) return;
 
             EnsureCamera();
             reflectionCamera.CopyFrom(source);

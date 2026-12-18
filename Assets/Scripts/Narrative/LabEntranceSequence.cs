@@ -145,7 +145,7 @@ namespace Voss.Narrative
                 yield return new WaitForSeconds(4.4f);
                 gm.VossSays("One door is open to you. The others will open when you have earned them.", 4f);
                 yield return new WaitForSeconds(4.4f);
-                gm.Subtitles.Show("(TAB - evidence and current objective)", 4f);
+                gm.Subtitles.Show(VossInput.Hint("(TAB - evidence and current objective)", "(EVIDENCE - evidence and current objective)"), 4f);
             }
         }
     }

@@ -9,8 +9,9 @@ using Voss.UI;
 namespace Voss.Narrative
 {
     /// <summary>
-    /// Scene 01b: the abandoned Voss Theatre. The foyer doors open slowly by themselves; footsteps
-    /// cross the dark stage although nobody is there. Inside, a single spotlight snaps on over a steel
+    /// Scene 01b: the abandoned Voss Theatre. The lobby opens onto the house through an arch (older
+    /// builds had padded doors here that swung open by themselves; they still work if assigned).
+    /// Footsteps cross the dark stage although nobody is there. Inside, a single spotlight snaps on over a steel
     /// door in the back wall of the stage, which unlocks and swings open onto darkness. When the player
     /// walks in, Voss says "Welcome back. I've been waiting for you.", the lights die, and the laboratory begins.
     /// </summary>
@@ -59,6 +60,14 @@ namespace Voss.Narrative
         {
             var gm = GameManager.Instance;
             yield return new WaitForSeconds(2.5f);
+            if (doorLeft == null && doorRight == null)
+            {
+                // An open arch: the house is simply there. A floorboard answers the player, then the steps.
+                gm?.Audio.PlayAt(SfxId.Creak, transform.position + new Vector3(-3f, 1f, -12f), 0.6f);
+                yield return new WaitForSeconds(3.2f);
+                yield return Footsteps(gm);
+                yield break;
+            }
             if (doorLeft != null) gm?.Audio.PlayAt(SfxId.Creak, doorLeft.position + Vector3.up, 1f);
             Quaternion l0 = doorLeft != null ? doorLeft.localRotation : Quaternion.identity;
             Quaternion r0 = doorRight != null ? doorRight.localRotation : Quaternion.identity;
@@ -70,13 +79,16 @@ namespace Voss.Narrative
                 yield return null;
             }
             yield return new WaitForSeconds(1.2f);
-            // Somebody walks across the stage. Nobody is there.
-            if (footstepsAt != null)
-            {
-                gm?.Audio.PlayAt(SfxId.DistantSteps, footstepsAt.position, 1f);
-                yield return new WaitForSeconds(3.5f);
-                gm?.Audio.PlayAt(SfxId.DistantSteps, footstepsAt.position + Vector3.right * 4f, 1f);
-            }
+            yield return Footsteps(gm);
+        }
+
+        /// <summary>Somebody walks across the stage. Nobody is there.</summary>
+        private IEnumerator Footsteps(GameManager gm)
+        {
+            if (footstepsAt == null) yield break;
+            gm?.Audio.PlayAt(SfxId.DistantSteps, footstepsAt.position, 1f);
+            yield return new WaitForSeconds(3.5f);
+            gm?.Audio.PlayAt(SfxId.DistantSteps, footstepsAt.position + Vector3.right * 4f, 1f);
         }
 
         private void OnInside()

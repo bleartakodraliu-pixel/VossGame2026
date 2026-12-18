@@ -58,6 +58,12 @@ namespace Voss.UI
         public bool IsVictoryOpen => victory.IsOpen;
 
         public bool IsFailureOpen => failure.IsOpen;
+        public bool IsMainMenuOpen => mainMenu.IsOpen;
+        public bool IsStoryOpen => story.IsOpen;
+        public bool IsEvidenceOpen => evidencePanel.IsOpen;
+        public float FadeAlpha => fade.color.a;
+        /// <summary>The touch layout, or null on desktop.</summary>
+        public MobileControls Mobile { get; private set; }
 
         /// <summary>True while gameplay input should be suppressed (any modal, fade, or free cursor).</summary>
         public bool BlocksGameplay => IsModalOpen || cursorFree || fade.color.a > 0.95f || story.IsOpen;
@@ -77,7 +83,9 @@ namespace Voss.UI
             var scaler = gameObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 0.5f;
+            // Phones are wider than 16:9 and only held in landscape: fit the height, so every panel
+            // keeps its full vertical layout and the extra width becomes margin.
+            scaler.matchWidthOrHeight = DeviceProfile.IsMobile ? 1f : 0.5f;
             gameObject.AddComponent<GraphicRaycaster>();
 
             EnsureEventSystem();
@@ -123,6 +131,36 @@ namespace Voss.UI
             // Fade is last so it sits on top of everything.
             fade = UIFactory.Panel(t, "Fade", Color.black).GetComponent<Image>();
             fade.raycastTarget = true;
+
+            if (DeviceProfile.IsMobile)
+            {
+                EnlargeForTouch();
+                Mobile = MobileControls.Create(this);
+                DeviceProfile.ReleasePointerLock();
+            }
+        }
+
+        /// <summary>
+        /// On touch screens the panels' buttons are scaled up toward thumb size (about 9 mm), as far as
+        /// each panel still fits the screen height. Layout and content are unchanged.
+        /// </summary>
+        private void EnlargeForTouch()
+        {
+            Enlarge("KeypadPanel/Card", 1.5f);
+            Enlarge("ChoicePanel/Card", 1.45f);
+            Enlarge("FailurePanel/Card", 1.45f);
+            Enlarge("EvidencePanel/Card", 1.3f);
+            Enlarge("VideoControls/Bar", 1.45f);
+            Enlarge("LetterPanel/CommandBar", 1.3f);
+        }
+
+        private void Enlarge(string path, float factor)
+        {
+            var rt = transform.Find(path) as RectTransform;
+            if (rt == null) { Debug.LogWarning("[Voss] Touch layout: no " + path); return; }
+            float h = rt.rect.height > 1f ? rt.rect.height : rt.sizeDelta.y;
+            if (h > 1f) factor = Mathf.Min(factor, 1040f / h);
+            rt.localScale = Vector3.one * Mathf.Max(1f, factor);
         }
 
         private void EnsureEventSystem()
@@ -173,8 +211,13 @@ namespace Voss.UI
             }
 
             bool free = IsModalOpen || cursorFree;
-            Cursor.lockState = free ? CursorLockMode.None : CursorLockMode.Locked;
-            Cursor.visible = free;
+            // Touch browsers have no pointer lock (iOS Safari has no API at all); asking for one on
+            // every frame only raises errors and can steal the first tap. Desktop is unchanged.
+            if (!DeviceProfile.IsMobile)
+            {
+                Cursor.lockState = free ? CursorLockMode.None : CursorLockMode.Locked;
+                Cursor.visible = free;
+            }
             crosshair.enabled = !free && fade.color.a < 0.5f;
         }
 

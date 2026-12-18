@@ -80,10 +80,15 @@ namespace Voss.UI
                 "PERCEPTION, REASON and MEMORY - and find a way out.\n" +
                 "You may only make five mistakes. After that, the experiment begins again.\n\n" +
                 "<color=#c9a258>CONTROLS</color>\n" +
-                "W A S D  -  move            Mouse  -  look            Shift  -  run\n" +
-                "E  or  Left click  -  examine and use\n" +
-                "Right click  or  Esc  -  put down / go back\n" +
-                "Tab  -  evidence and current objective            Esc  -  pause\n\n" +
+                VossInput.Hint(
+                    "W A S D  -  move            Mouse  -  look            Shift  -  run\n" +
+                    "E  or  Left click  -  examine and use\n" +
+                    "Right click  or  Esc  -  put down / go back\n" +
+                    "Tab  -  evidence and current objective            Esc  -  pause\n\n",
+                    "Left thumb  -  move (push to the edge to run)      Right thumb  -  look\n" +
+                    "USE  -  examine and use what is in front of you\n" +
+                    "BACK / CLOSE  -  put down / go back            II  -  pause\n" +
+                    "EVIDENCE  -  evidence and current objective\n\n") +
                 "<color=#c9a258>A WARNING</color>\n" +
                 "Read everything. Remember everything. Trust nothing.",
                 21, UIFactory.Ink, TextAnchor.UpperLeft);

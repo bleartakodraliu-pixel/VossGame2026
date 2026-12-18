@@ -54,6 +54,8 @@ namespace Voss.Core
             evidence = gameObject.AddComponent<EvidenceManager>();
             audioManager = gameObject.AddComponent<AudioManager>();
             subtitles = gameObject.AddComponent<SubtitleController>();
+            gameObject.AddComponent<TouchInputDriver>();
+            if (DeviceProfile.IsMobile) gameObject.AddComponent<MobilePerformance>();
 
             // UI is a separate persistent object so it can sit on its own canvas sort order.
             if (UIManager.Instance == null)

@@ -34,6 +34,37 @@ namespace Voss.Puzzles
             planarMirror.Configure(transform.parent.Find("Object"), reflectionRoot, isImpossible, mirrorMaterial);
         }
 
+        // Subtle feedback: a faint cold light wakes on the frame while the player looks at a mirror
+        // that can still be chosen. No labels, no overlay.
+        private Light hoverLight;
+        private PlayerInteractor viewer;
+        private const float HoverIntensity = 0.7f;
+
+        private void Start()
+        {
+            var go = new GameObject("HoverLight");
+            go.transform.SetParent(transform.parent, false);
+            go.transform.localPosition = new Vector3(0f, 2.2f, 0.45f);
+            hoverLight = go.AddComponent<Light>();
+            hoverLight.type = LightType.Point;
+            hoverLight.color = new Color(0.8f, 0.88f, 1f);
+            hoverLight.range = 2.6f;
+            hoverLight.intensity = 0f;
+            hoverLight.shadows = LightShadows.None;
+            hoverLight.enabled = false;
+        }
+
+        private void Update()
+        {
+            if (hoverLight == null) return;
+            if (viewer == null) viewer = FindAnyObjectByType<PlayerInteractor>();
+            bool hovered = selectable && viewer != null && ReferenceEquals(viewer.CurrentTarget, this) && CanInteract();
+            float target = hovered ? HoverIntensity : 0f;
+            if (!hovered && hoverLight.intensity <= 0f) { hoverLight.enabled = false; return; }
+            hoverLight.enabled = true;
+            hoverLight.intensity = Mathf.MoveTowards(hoverLight.intensity, target, Time.deltaTime * HoverIntensity * 4f);
+        }
+
         private void OnDestroy()
         {
             if (mirrorMaterial == null) return;

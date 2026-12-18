@@ -18,20 +18,31 @@ namespace Voss.Atmosphere
             maxDistance = distance;
         }
 
+        private AudioSource source;
+        private float target;
+
         private void Start()
         {
             var audio = GameManager.Instance != null ? GameManager.Instance.Audio : null;
             if (audio == null) return;
-            var source = gameObject.AddComponent<AudioSource>();
+            source = gameObject.AddComponent<AudioSource>();
             source.clip = audio.GetClip(sound, out float v);
             source.loop = true;
             source.spatialBlend = 1f;
             source.rolloffMode = AudioRolloffMode.Linear;
             source.minDistance = 0.5f;
             source.maxDistance = maxDistance;
-            source.volume = volume * v;
+            source.dopplerLevel = 0f;
+            target = volume * v;
+            source.volume = 0f; // faded in, never switched on
             source.time = Random.Range(0f, Mathf.Max(0f, source.clip.length - 0.1f));
             source.Play();
+        }
+
+        private void Update()
+        {
+            if (source != null && source.volume < target)
+                source.volume = Mathf.MoveTowards(source.volume, target, target * Time.deltaTime / 1.5f);
         }
     }
 }

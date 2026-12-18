@@ -34,6 +34,9 @@ namespace Voss.Audio
         Static
     }
 
+    /// <summary>What the player is walking on; picks the footstep variant set.</summary>
+    public enum FootSurface { Wood, Stone, Carpet, Metal }
+
     public enum MusicId
     {
         None,

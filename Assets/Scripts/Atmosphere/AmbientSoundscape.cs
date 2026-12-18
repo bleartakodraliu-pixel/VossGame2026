@@ -20,6 +20,8 @@ namespace Voss.Atmosphere
         [SerializeField] [Range(0f, 1f)] private float roomToneVolume = 0.35f;
 
         private AudioSource tone;
+        private float toneTarget;
+        private const float ToneFadeIn = 4f;
         private float next;
         private bool zoned;
         private bool inside;
@@ -47,7 +49,10 @@ namespace Voss.Atmosphere
                 tone.clip = audio.GetClip(SfxId.RoomTone, out float v);
                 tone.loop = true;
                 tone.spatialBlend = 0f;
-                tone.volume = roomToneVolume * v;
+                // The room tone swells in instead of starting at full level with the scene.
+                toneTarget = roomToneVolume * v;
+                tone.volume = 0f;
+                tone.time = Random.Range(0f, Mathf.Max(0f, tone.clip.length - 0.1f));
                 tone.Play();
             }
         }
@@ -64,6 +69,8 @@ namespace Voss.Atmosphere
 
         private void Update()
         {
+            if (tone != null && tone.volume < toneTarget)
+                tone.volume = Mathf.MoveTowards(tone.volume, toneTarget, toneTarget * Time.deltaTime / ToneFadeIn);
             if (sounds == null || sounds.Length == 0) return;
             if (zoned && !inside) return;
             if (Time.time < next) return;
@@ -76,7 +83,8 @@ namespace Voss.Atmosphere
             Vector2 dir = Random.insideUnitCircle.normalized;
             float d = Random.Range(distance.x, distance.y);
             Vector3 pos = cam.transform.position + new Vector3(dir.x, 0f, dir.y) * d + Vector3.up * Random.Range(-1.2f, 1.2f);
-            gm.Audio.PlayAt(sounds[Random.Range(0, sounds.Length)], pos, volume);
+            // Never quite the same level twice: the house breathes rather than repeats.
+            gm.Audio.PlayAt(sounds[Random.Range(0, sounds.Length)], pos, volume * Random.Range(0.7f, 1f));
         }
     }
 }

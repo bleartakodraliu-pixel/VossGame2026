@@ -101,8 +101,9 @@ namespace Voss.Narrative
 
         private void Start()
         {
-            rtA = new RenderTexture(768, 432, 16) { name = "PerformanceCameraA" };
-            rtB = new RenderTexture(768, 432, 16) { name = "PerformanceCameraB" };
+            int rtW = DeviceProfile.IsMobile ? 512 : 768, rtH = DeviceProfile.IsMobile ? 288 : 432;
+            rtA = new RenderTexture(rtW, rtH, 16) { name = "PerformanceCameraA" };
+            rtB = new RenderTexture(rtW, rtH, 16) { name = "PerformanceCameraB" };
             requestA = new RenderPipeline.StandardRequest { destination = rtA };
             requestB = new RenderPipeline.StandardRequest { destination = rtB };
             // The cameras never render on their own; RenderFeeds draws them when the picture changes.

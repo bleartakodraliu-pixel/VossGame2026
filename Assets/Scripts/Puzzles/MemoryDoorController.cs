@@ -72,7 +72,7 @@ namespace Voss.Puzzles
             {
                 // Deliberately no attempt deduction: this is a reminder, not a test.
                 gm.Audio.Play(SfxId.Click, 0.8f);
-                ui.Keypad.ShowFeedback("That is not what you were given.\nReview your evidence (TAB).", true);
+                ui.Keypad.ShowFeedback("That is not what you were given.\nReview your evidence " + VossInput.Hint("(TAB).", "(EVIDENCE)."), true);
             }
         }
 

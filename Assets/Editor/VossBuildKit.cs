@@ -470,6 +470,56 @@ namespace Voss.EditorTools
         }
 
         /// <summary>
+        /// A believable monitor for terminal text: a housing (shallow for a wall-mounted screen, deep for
+        /// a desk CRT), a bezel around a recessed, faintly lit glass, a power lamp, and the text fitted
+        /// inside the glass (it shrinks rather than spilling past the bezel). <paramref name="facing"/>
+        /// is the direction the screen faces. The root carries a box collider over the housing, so an
+        /// interactable added to it is found by looking at any part of the monitor.
+        /// </summary>
+        public static GameObject Monitor(Transform parent, string name, Vector3 pos, Vector3 facing, Vector2 screen, Color textColor,
+            float lineHeight, out TextMesh text, bool deskCrt = false)
+        {
+            var root = Group(parent, name, pos);
+            var t = root.transform;
+            t.localRotation = Quaternion.LookRotation(facing, Vector3.up); // local +z toward the viewer
+            const float bezel = 0.07f;
+            float depth = deskCrt ? Mathf.Max(0.32f, screen.x * 0.42f) : 0.09f;
+            Vector2 outer = screen + Vector2.one * bezel * 2f;
+
+            Box(t, "Housing", new Vector3(0f, 0f, -depth * 0.5f), new Vector3(outer.x, outer.y, depth), Mats.BlackMetal, false);
+            if (deskCrt)
+            {
+                // The tapered tube behind a CRT face.
+                Box(t, "Tube", new Vector3(0f, 0f, -depth - 0.08f), new Vector3(outer.x * 0.62f, outer.y * 0.6f, 0.16f), Mats.BlackMetal, false);
+            }
+            else
+            {
+                Box(t, "WallBracket", new Vector3(0f, 0f, -depth - 0.03f), new Vector3(outer.x * 0.3f, outer.y * 0.3f, 0.06f), Mats.Steel, false);
+            }
+            // Bezel: four bars standing a little proud of the glass.
+            Box(t, "Bezel_T", new Vector3(0f, screen.y * 0.5f + bezel * 0.5f, 0.01f), new Vector3(outer.x, bezel, 0.025f), Mats.BlackMetal, false);
+            Box(t, "Bezel_B", new Vector3(0f, -screen.y * 0.5f - bezel * 0.5f, 0.01f), new Vector3(outer.x, bezel, 0.025f), Mats.BlackMetal, false);
+            Box(t, "Bezel_L", new Vector3(-screen.x * 0.5f - bezel * 0.5f, 0f, 0.01f), new Vector3(bezel, screen.y, 0.025f), Mats.BlackMetal, false);
+            Box(t, "Bezel_R", new Vector3(screen.x * 0.5f + bezel * 0.5f, 0f, 0.01f), new Vector3(bezel, screen.y, 0.025f), Mats.BlackMetal, false);
+            // The glass: almost black, the faintest glow - the text is the light, not the panel.
+            var glass = Lit("TerminalGlass", new Color(0.018f, 0.022f, 0.024f), 0f, 0.85f);
+            glass.EnableKeyword("_EMISSION");
+            glass.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            glass.SetColor("_EmissionColor", new Color(0.012f, 0.018f, 0.02f));
+            EditorUtility.SetDirty(glass);
+            Box(t, "ScreenBody", new Vector3(0f, 0f, -0.004f), new Vector3(screen.x, screen.y, 0.01f), glass, false);
+            Prim(t, "PowerLamp", PrimitiveType.Sphere, new Vector3(screen.x * 0.5f, -screen.y * 0.5f - bezel * 0.5f, 0.025f), Vector3.one * 0.018f, Mats.WarmBulb, false);
+
+            text = Text3D(t, "ScreenText", "", new Vector3(0f, 0f, 0.003f), Vector3.forward, lineHeight, textColor, TextAnchor.MiddleCenter, FontStyle.Bold, 48);
+            text.GetComponent<WorldText>().FitWithin(new Vector2(screen.x * 0.88f, screen.y * 0.82f));
+
+            var col = root.AddComponent<BoxCollider>();
+            col.center = new Vector3(0f, 0f, -depth * 0.5f);
+            col.size = new Vector3(outer.x, outer.y, depth + 0.03f);
+            return root;
+        }
+
+        /// <summary>
         /// Informative lettering as a physical poster: a framed paper sheet pinned to the wall, text printed on it.
         /// <paramref name="facing"/> is the direction the poster faces (its outward normal).
         /// </summary>
