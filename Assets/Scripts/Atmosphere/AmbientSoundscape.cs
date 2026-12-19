@@ -85,6 +85,8 @@ namespace Voss.Atmosphere
             if (sounds == null || sounds.Length == 0) return;
             if (zoned && !inside) return;
             if (Time.time < next) return;
+            // Nothing from the house while Voss speaks: a creak or a whisper never talks over him.
+            if (audioService != null && audioService.VoicePlaying) { next = Time.time + Random.Range(1.5f, 3f); return; }
             next = Time.time + Random.Range(interval.x, interval.y);
 
             var gm = GameManager.Instance;

@@ -91,6 +91,12 @@ namespace Voss.Audio
         /// </summary>
         public void PlayAt(SfxId id, Vector3 position, float volumeScale = 1f)
         {
+            // A whisper over Voss's voice would sound like a second voice talking: it waits its turn.
+            if (id == SfxId.Whisper && VoicePlaying)
+            {
+                StartCoroutine(PlayAfterVoice(id, position, volumeScale));
+                return;
+            }
             var clip = GetSfx(id, out float vol);
             if (clip == null) return;
             var src = GetFreePositionalSource();
@@ -99,6 +105,13 @@ namespace Voss.Audio
             src.clip = clip;
             src.volume = vol * volumeScale;
             src.Play();
+        }
+
+        private IEnumerator PlayAfterVoice(SfxId id, Vector3 position, float volumeScale)
+        {
+            while (VoicePlaying) yield return null;
+            yield return new WaitForSeconds(Random.Range(0.8f, 2f));
+            if (!VoicePlaying) PlayAt(id, position, volumeScale);
         }
 
         // ------------------------------------------------------------ footsteps
@@ -219,9 +232,15 @@ namespace Voss.Audio
 
         // -------------------------------------------------------------- voice
 
+        /// <summary>A voice coming from an object (the tape recorder) is at full level within this distance...</summary>
+        public const float RadioFullVolumeRadius = 2.5f;
+        /// <summary>...fades out gradually with distance, and is silent from here on.</summary>
+        public const float RadioSilentRadius = 10f;
+
         private AudioSource voice2D;
         private AudioSource voice3D;
         private Transform voiceEmitter;
+        private Coroutine voiceFade;
 
         /// <summary>True while one of Voss's recorded lines is playing.</summary>
         public bool VoicePlaying => (voice2D != null && voice2D.isPlaying) || (voice3D != null && voice3D.isPlaying);
@@ -229,6 +248,10 @@ namespace Voss.Audio
         /// <summary>The recording playing now, or null.</summary>
         public AudioClip CurrentVoice =>
             voice2D != null && voice2D.isPlaying ? voice2D.clip : voice3D != null && voice3D.isPlaying ? voice3D.clip : null;
+
+        /// <summary>Where the line playing now has got to, in samples of its clip; -1 if no line is playing.</summary>
+        public int VoiceTimeSamples =>
+            voice2D != null && voice2D.isPlaying ? voice2D.timeSamples : voice3D != null && voice3D.isPlaying ? voice3D.timeSamples : -1;
 
         private void CreateVoiceSources()
         {
@@ -242,23 +265,46 @@ namespace Voss.Audio
             voice3D = go.AddComponent<AudioSource>();
             voice3D.playOnAwake = false;
             voice3D.priority = 0;
-            // Mostly placed in the world (it comes from the machine), but never so far that a word is lost.
-            voice3D.spatialBlend = 0.7f;
-            voice3D.rolloffMode = AudioRolloffMode.Logarithmic;
-            voice3D.minDistance = 2.5f;
-            voice3D.maxDistance = 25f;
+            ApplyRadioRolloff(voice3D);
             voice3D.spread = 40f;
-            voice3D.dopplerLevel = 0f;
+        }
+
+        /// <summary>
+        /// A sound that belongs to an object in a room (the radio, its tape hiss): fully placed in the
+        /// world, clear up close, gradually quieter with distance and silent beyond RadioSilentRadius,
+        /// so it cannot be heard from the next room.
+        /// </summary>
+        public static void ApplyRadioRolloff(AudioSource source)
+        {
+            source.spatialBlend = 1f;
+            source.dopplerLevel = 0f;
+            source.rolloffMode = AudioRolloffMode.Custom;
+            source.minDistance = 1f;
+            source.maxDistance = RadioSilentRadius;
+            float full = RadioFullVolumeRadius / RadioSilentRadius;
+            var curve = new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(full, 1f, 0f, 0f));
+            // A smooth (ease-in-out) fall from full level to nothing.
+            for (int i = 1; i <= 8; i++)
+            {
+                float k = i / 8f;
+                curve.AddKey(Mathf.Lerp(full, 1f, k), 1f - Mathf.SmoothStep(0f, 1f, k));
+            }
+            for (int i = 0; i < curve.length; i++) curve.SmoothTangents(i, 0f);
+            source.SetCustomCurve(AudioSourceCurveType.CustomRolloff, curve);
         }
 
         /// <summary>
         /// Plays one recorded line, cutting off any line still playing (subtitles never overlap, so
         /// neither do voices). With an emitter the voice comes from that object, otherwise from the
-        /// laboratory's speakers everywhere at once. Returns the clip's length in seconds.
+        /// laboratory's speakers everywhere at once. <paramref name="startSample"/> continues a line from
+        /// the point where it was paused (see <see cref="VoiceTimeSamples"/>). Returns the clip's length in seconds.
         /// </summary>
-        public float PlayVoice(AudioClip clip, Transform emitter = null, float volume = 1f)
+        public float PlayVoice(AudioClip clip, Transform emitter = null, float volume = 1f, int startSample = 0)
         {
             if (clip == null) return 0f;
+            // Callers wait for the voice to be free (SubtitleController, GameManager.WaitForVoiceFree);
+            // should one not, the old line is cut rather than two voices sounding at once.
+            if (VoicePlaying && Application.isEditor) Debug.LogWarning("[Voss] A voice line started before the previous one finished: " + clip.name);
             StopVoice();
             voiceEmitter = emitter;
             var src = emitter != null ? voice3D : voice2D;
@@ -266,15 +312,39 @@ namespace Voss.Audio
             src.clip = clip;
             src.volume = volume;
             src.Play();
+            if (startSample > 0) src.timeSamples = Mathf.Clamp(startSample, 0, Mathf.Max(0, clip.samples - 1));
             duck = Mathf.Min(duck, 0.98f);   // start stepping back at once, not a frame late
             return clip.length;
         }
 
         public void StopVoice()
         {
+            if (voiceFade != null) { StopCoroutine(voiceFade); voiceFade = null; }
             if (voice2D != null) voice2D.Stop();
             if (voice3D != null) voice3D.Stop();
             voiceEmitter = null;
+        }
+
+        /// <summary>Fades the line playing now out and stops it (still "playing" until it is silent).</summary>
+        public void FadeOutVoice(float seconds)
+        {
+            if (!VoicePlaying) return;
+            if (voiceFade != null) StopCoroutine(voiceFade);
+            voiceFade = StartCoroutine(VoiceFadeRoutine(voice2D.isPlaying ? voice2D : voice3D, Mathf.Max(0.05f, seconds)));
+        }
+
+        private IEnumerator VoiceFadeRoutine(AudioSource src, float seconds)
+        {
+            float start = src.volume;
+            for (float t = 0f; t < seconds && src.isPlaying; t += Time.unscaledDeltaTime)
+            {
+                src.volume = start * (1f - t / seconds);
+                yield return null;
+            }
+            src.Stop();
+            src.volume = start;
+            voiceEmitter = null;
+            voiceFade = null;
         }
 
         // ------------------------------------------------------------ ducking

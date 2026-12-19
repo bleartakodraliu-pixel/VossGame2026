@@ -103,9 +103,10 @@ namespace Voss.Puzzles
             if (ui == null || target == null) return;
             if (target.Submit(value))
             {
-                ui.Keypad.ShowFeedback("ACCEPTED", false);
+                // The answer is acknowledged on this terminal's own screen (the puzzle types it there),
+                // not on the keypad as well: the keypad simply steps aside.
                 ui.Keypad.Lock();
-                StartCoroutine(CloseKeypadAfter(0.8f));
+                StartCoroutine(CloseKeypadAfter(0.35f));
             }
             else
             {

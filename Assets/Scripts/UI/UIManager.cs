@@ -296,6 +296,10 @@ namespace Voss.UI
             if (seconds > 0f) messageRoutine = StartCoroutine(HideMessageAfter(seconds));
         }
 
+        /// <summary>True while a large centred message is on screen.</summary>
+        public bool MessageShowing => messageBackdrop != null && messageBackdrop.gameObject.activeSelf;
+        public string MessageText => message != null ? message.text : string.Empty;
+
         public void HideMessage()
         {
             if (messageRoutine != null) StopCoroutine(messageRoutine);

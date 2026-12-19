@@ -126,6 +126,7 @@ namespace Voss.Narrative
 
             // Voss's final message, in his own voice as it appears.
             var finalVoice = VoiceOver.Find(FinalMessage);
+            if (finalVoice != null && gm != null) yield return gm.WaitForVoiceFree();
             float spoken = 0f;
             if (finalVoice != null) spoken = gm != null ? gm.Audio.PlayVoice(finalVoice) : 0f;
             else gm?.Audio.Play(SfxId.VossVoice, 0.9f);

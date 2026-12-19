@@ -173,6 +173,15 @@ namespace Voss.Core
             return subtitles.Show(line, MinVoicedSubtitle, voice, emitter);
         }
 
+        /// <summary>
+        /// Waits until no voice is sounding and no voiced subtitle is waiting: for voice played outside
+        /// the subtitle queue (a story card, the final message), so it never talks over another line.
+        /// </summary>
+        public System.Collections.IEnumerator WaitForVoiceFree()
+        {
+            while (audioManager.VoicePlaying || subtitles.HasVoicedLines) yield return null;
+        }
+
         /// <summary>Even a one-word line stays long enough to be read.</summary>
         private const float MinVoicedSubtitle = 1.4f;
     }

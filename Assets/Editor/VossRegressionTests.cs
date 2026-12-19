@@ -223,6 +223,14 @@ namespace Voss.EditorTools
             Check(tapeLines >= 5, $"tape recorder lines found in the laboratory scene ({tapeLines})");
             Check(all.Count >= 25 && unvoiced.Count == 0, $"every Voss line has a recording of its exact words ({all.Count - unvoiced.Count}/{all.Count})");
 
+            var probe = new GameObject("RolloffProbe").AddComponent<AudioSource>();
+            Voss.Audio.AudioManager.ApplyRadioRolloff(probe);
+            var curve = probe.GetCustomCurve(AudioSourceCurveType.CustomRolloff);
+            float Gain(float d) => curve.Evaluate(Mathf.Clamp01(d / probe.maxDistance));
+            Check(Gain(1f) > 0.99f && Gain(2.5f) > 0.99f && Gain(6f) > 0.2f && Gain(6f) < 0.8f && Gain(8f) < Gain(6f) && Gain(10f) < 0.01f && Gain(14f) < 0.01f,
+                $"radio voice: full up close, fading with distance, silent beyond {Voss.Audio.AudioManager.RadioSilentRadius} m (1 m {Gain(1f):0.00}, 6 m {Gain(6f):0.00}, 8 m {Gain(8f):0.00}, 10 m {Gain(10f):0.00})");
+            UnityEngine.Object.DestroyImmediate(probe.gameObject);
+
             var labScape = UnityEngine.Object.FindObjectsByType<AmbientSoundscape>(FindObjectsInactive.Include)
                 .Select(a => new SerializedObject(a)).FirstOrDefault(so => so.FindProperty("roomTone").boolValue);
             Check(labScape != null && labScape.FindProperty("roomToneSound").intValue == (int)Voss.Audio.SfxId.LabTone,
@@ -389,21 +397,30 @@ namespace Voss.EditorTools
             yield return 1f;
 
             // Voss's voice: the tape speaks each subtitle from the frame it appears, and the subtitle
-            // stays exactly as long as the recording (plus the short tail).
+            // stays exactly as long as the recording (plus the short tail). The player stands at the desk.
             var tape = UnityEngine.Object.FindAnyObjectByType<TapeRecorder>();
             var audio = GameManager.Instance.Audio;
+            var subs = GameManager.Instance.Subtitles;
+            player.Teleport(new Vector3(tape.transform.position.x, 1.05f, tape.transform.position.z - 1.3f), 0f);
+            yield return 0.5f;
             tape.Interact(interactor);
             for (float waited = 0f; waited < 3f && string.IsNullOrEmpty(UIManager.Instance.SubtitleText); waited += Time.deltaTime) yield return 0f;
             string firstLine = UIManager.Instance.SubtitleText;
             float shownAt = Time.time;
             var firstVoice = Voss.Audio.VoiceOver.Find(firstLine);
             bool voiceWithText = firstVoice != null && audio.CurrentVoice == firstVoice;
+            // A line from the laboratory's speakers arrives while the tape is talking: it must wait its turn.
+            const string interjection = "Look backward.";
+            var interjectionVoice = Voss.Audio.VoiceOver.Find(interjection);
+            GameManager.Instance.VossSays(interjection, 2.5f);
+            bool overlapped = false;
             yield return 0.6f;
             float duck = audio.MusicDuck;
             bool voiceEndedFirst = false;
             while (UIManager.Instance.SubtitleText == firstLine && Time.time - shownAt < 10f)
             {
                 if (!audio.VoicePlaying) voiceEndedFirst = true;
+                if (audio.CurrentVoice == interjectionVoice) overlapped = true;
                 yield return 0f;
             }
             float onScreen = Time.time - shownAt;
@@ -413,12 +430,65 @@ namespace Voss.EditorTools
                 $"tape: the subtitle stays as long as the recording ({onScreen:0.00} s on screen, voice {(firstVoice != null ? firstVoice.length : 0f):0.00} s)");
             Check(voiceEndedFirst, "tape: the voice has finished before its subtitle goes");
             Check(duck < 0.7f, $"music ducks while Voss speaks (x{duck:0.00})");
+
+            for (float waited = 0f; waited < 3f && string.IsNullOrEmpty(UIManager.Instance.SubtitleText); waited += Time.deltaTime) yield return 0f;
+            float interjectionAt = Time.time;
+            Check(!overlapped && UIManager.Instance.SubtitleText == interjection && audio.CurrentVoice == interjectionVoice
+                  && interjectionAt - shownAt >= (firstVoice != null ? firstVoice.length : 0f),
+                $"voices never overlap: the speaker line waited for the tape line to finish ({interjectionAt - shownAt:0.00} s after it began)");
+            while (UIManager.Instance.SubtitleText == interjection && Time.time - interjectionAt < 6f) yield return 0f;
             for (float waited = 0f; waited < 3f && string.IsNullOrEmpty(UIManager.Instance.SubtitleText); waited += Time.deltaTime) yield return 0f;
             string secondLine = UIManager.Instance.SubtitleText;
             var secondVoice = Voss.Audio.VoiceOver.Find(secondLine);
-            Check(secondLine != firstLine && secondVoice != null && audio.CurrentVoice == secondVoice,
-                $"tape: the next subtitle comes with the recording of the same words (\"{secondLine}\")");
-            GameManager.Instance.Subtitles.Clear();
+            Check(secondLine != firstLine && secondLine != interjection && secondVoice != null && audio.CurrentVoice == secondVoice,
+                $"tape: it resumes after the speaker line, with the recording of the same words (\"{secondLine}\")");
+
+            // The player walks out of earshot mid-line: the tape pauses at once - voice, subtitle and reels -
+            // keeping its place; the laboratory's speakers may still talk meanwhile.
+            yield return 0.5f;
+            Vector3 atDesk = player.transform.position;
+            int leftAt = audio.CurrentVoice == secondVoice ? audio.VoiceTimeSamples : -1;
+            player.Teleport(new Vector3(0f, 1.05f, -2f), 180f);
+            yield return 0.25f;
+            Check(tape.IsPlaying && tape.IsPaused && !audio.VoicePlaying && string.IsNullOrEmpty(UIManager.Instance.SubtitleText) && subs.HasLinesFrom(tape.transform),
+                "tape: out of earshot it pauses at once - voice and subtitle stop, the rest of the tape is kept");
+            const string meanwhile = "One door is open to you. The others will open when you have earned them.";
+            var meanwhileVoice = Voss.Audio.VoiceOver.Find(meanwhile);
+            GameManager.Instance.VossSays(meanwhile, 4f);
+            bool meanwhileSpoke = false;
+            for (float waited = 0f; waited < 9f; waited += Time.deltaTime)
+            {
+                meanwhileSpoke |= UIManager.Instance.SubtitleText == meanwhile && audio.CurrentVoice == meanwhileVoice;
+                if (meanwhileSpoke && !subs.IsBusy) break;
+                yield return 0f;
+            }
+            Check(meanwhileSpoke && tape.IsPaused && !subs.IsBusy, "tape: while it waits, the speakers' lines still play (nothing is blocked)");
+            yield return 2f;
+            Check(tape.IsPaused && !audio.VoicePlaying && string.IsNullOrEmpty(UIManager.Instance.SubtitleText), "tape: stays paused while the player is away - nothing moves on");
+
+            // Back within earshot: it resumes by itself, the same line from where it stopped.
+            player.Teleport(atDesk, 0f);
+            for (float waited = 0f; waited < 2f && UIManager.Instance.SubtitleText != secondLine; waited += Time.deltaTime) yield return 0f;
+            int resumedAt = audio.CurrentVoice == secondVoice ? audio.VoiceTimeSamples : -1;
+            int freq = secondVoice != null ? secondVoice.frequency : 24000;
+            Check(!tape.IsPaused && UIManager.Instance.SubtitleText == secondLine && audio.CurrentVoice == secondVoice
+                  && leftAt > 0 && resumedAt >= leftAt && resumedAt - leftAt < freq / 3,
+                $"tape: back within earshot it resumes the same line, voice and subtitle together, from where it stopped (sample {leftAt} -> {resumedAt})");
+            // ... and plays the rest of the tape in order, each line once, without being touched.
+            var heard = new List<string> { secondLine };
+            float tr = Time.time;
+            while (tape.IsPlaying && Time.time - tr < 40f)
+            {
+                string now = UIManager.Instance.SubtitleText;
+                if (!string.IsNullOrEmpty(now) && now != heard[heard.Count - 1]) heard.Add(now);
+                yield return 0f;
+            }
+            var tapeLines = new List<string>(tape.Lines);
+            var expectedRest = tapeLines.GetRange(tapeLines.IndexOf(secondLine), tapeLines.Count - tapeLines.IndexOf(secondLine));
+            Check(!tape.IsPlaying && heard.SequenceEqual(expectedRest),
+                $"tape: then plays to the end, every remaining line once and in order ({heard.Count}/{expectedRest.Count}: {string.Join(" | ", heard)})");
+            Check(tape.CanInteract() && tape.GetInteractionPrompt().Length > 0, $"tape: can be played again afterwards (\"{tape.GetInteractionPrompt()}\")");
+            subs.Clear();
 
             // Final theatre: walk the centre aisle and a side aisle without being blocked.
             var final = GameObject.Find("VossLaboratory/FinalExperiment").transform;
@@ -456,6 +526,26 @@ namespace Voss.EditorTools
             var bar = ui != null ? FindDeep(ui, "CommandBar") as RectTransform : null;
             Check(paper != null && bar != null && !ScreenRect(paper).Overlaps(ScreenRect(bar)), "command bar sits outside the paper");
             letter.Close();
+            yield return 1f;
+
+            // Room 3: the right code. The fake ending is told on the terminal only - no overlay on screen.
+            var memory = UnityEngine.Object.FindAnyObjectByType<MemoryPuzzle>();
+            var memoryTexts = FindDeep(GameObject.Find("VossLaboratory").transform, "FinalTerminal").GetComponentsInChildren<TextMesh>(true);
+            bool TerminalSays(string what) => memoryTexts.Any(tm => tm.text.Contains(what));
+            memory.SetLocked(false);
+            Check(memory.Submit(MemoryPuzzleLogic.ExpectedCode()), "MEMORY solves with the reversed ticket number");
+            string overlay = null;
+            bool terminalSaid = false;
+            // The terminal types at 12 characters a second: the last line is complete about 15 s after the code.
+            for (float t = 0f; t < 20f && !TerminalSays("THE ILLUSION"); t += Time.deltaTime)
+            {
+                if (UIManager.Instance.MessageShowing && overlay == null) overlay = UIManager.Instance.MessageText;
+                if (TerminalSays("EXPERIMENT COMPLETE")) terminalSaid = true;
+                yield return 0f;
+            }
+            Check(terminalSaid, "MEMORY: the success message is typed on the terminal");
+            Check(overlay == null, "MEMORY: the success message is not repeated on screen" + (overlay != null ? " (overlay: " + overlay + ")" : ""));
+            Check(TerminalSays("THE ILLUSION"), "MEMORY: the terminal then reads YOU SOLVED THE PUZZLES / BUT YOU STILL BELIEVE THE ILLUSION");
         }
 
         /// <summary>The same game on a (simulated) touch device: the on-screen controls drive everything.</summary>

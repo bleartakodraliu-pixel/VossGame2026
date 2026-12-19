@@ -31,6 +31,20 @@ namespace Voss.Atmosphere
             zones.Add(new Zone { name = name, area = area, lights = lights });
         }
 
+        /// <summary>The smallest area that contains a point: a room rather than the hall it opens onto.</summary>
+        public bool TryGetArea(Vector3 point, out Bounds area)
+        {
+            area = default;
+            float best = float.MaxValue;
+            foreach (var z in zones)
+            {
+                if (!z.area.Contains(point)) continue;
+                float volume = z.area.size.x * z.area.size.y * z.area.size.z;
+                if (volume < best) { best = volume; area = z.area; }
+            }
+            return best < float.MaxValue;
+        }
+
         private void Start()
         {
             foreach (var z in zones)
