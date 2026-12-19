@@ -18,6 +18,10 @@ namespace Voss.Narrative
         private bool answered;
 
         public static readonly string Question = "HOW DID VOSS DISAPPEAR?";
+
+        // Voss's hints after a wrong answer (each has a recorded voice: Tools/Audio/voice_script.json).
+        public const string HintWatchCameraB = "You are still asking how he got out. Watch the second screen: Camera B.";
+        public const string HintWasHeEverIn = "You are still asking how he got out. Ask whether he was ever in.";
         public static readonly string[] Options =
         {
             "He escaped through a hidden tunnel beneath the stage.",
@@ -81,9 +85,7 @@ namespace Voss.Narrative
             // No attempt cost: this is the lesson, not the test. Point back to the evidence.
             gm?.Audio.Play(SfxId.Reject, 0.8f);
             ui.Choice.Close();
-            string hint = video != null && !video.ViewedCameraB
-                ? "You are still asking how he got out. Watch the second screen: Camera B."
-                : "You are still asking how he got out. Ask whether he was ever in.";
+            string hint = video != null && !video.ViewedCameraB ? HintWatchCameraB : HintWasHeEverIn;
             gm?.VossSays(hint, 4f);
         }
     }

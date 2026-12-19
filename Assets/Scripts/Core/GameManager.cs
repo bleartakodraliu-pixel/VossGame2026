@@ -153,11 +153,27 @@ namespace Voss.Core
             }
         }
 
-        /// <summary>Convenience for Voss voice lines: subtitle + low voice cue.</summary>
-        public void VossSays(string line, float duration = 3.5f)
+        /// <summary>
+        /// One line of Voss's dialogue: the subtitle, spoken by his recorded voice (Resources/Audio/Voice).
+        /// A recorded line is on screen from his first word until just after his last; only an
+        /// unrecorded one uses <paramref name="duration"/>. With an emitter the voice comes from that
+        /// object (the tape recorder), otherwise from the laboratory's speakers. Returns how long the
+        /// line stays on screen, so a caller can wait for it before the next one.
+        /// </summary>
+        public float VossSays(string line, float duration = 3.5f, Transform emitter = null)
         {
-            audioManager.Play(SfxId.VossVoice);
-            subtitles.Show(line, duration);
+            var voice = VoiceOver.Find(line);
+            if (voice == null)
+            {
+                // Unrecorded line (new text not yet in Tools/Audio/voice_script.json): keep the old cue.
+                audioManager.Play(SfxId.VossVoice);
+                if (Application.isEditor) Debug.LogWarning("[Voss] No voice recording for line: \"" + line + "\"");
+                return subtitles.Show(line, duration);
+            }
+            return subtitles.Show(line, MinVoicedSubtitle, voice, emitter);
         }
+
+        /// <summary>Even a one-word line stays long enough to be read.</summary>
+        private const float MinVoicedSubtitle = 1.4f;
     }
 }

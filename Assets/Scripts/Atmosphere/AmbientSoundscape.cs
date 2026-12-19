@@ -7,8 +7,9 @@ namespace Voss.Atmosphere
 {
     /// <summary>
     /// Random one-shots somewhere around the player (drips, creaks, knocks, distant steps, whispers),
-    /// plus an optional looping room tone. With a trigger collider it only plays while the player is
-    /// inside that volume; without one it plays everywhere in the scene.
+    /// plus an optional looping room tone (the theatre's air, the laboratory's ventilation). With a
+    /// trigger collider it only plays while the player is inside that volume; without one it plays
+    /// everywhere in the scene. The room tone steps back a little while Voss speaks.
     /// </summary>
     public class AmbientSoundscape : MonoBehaviour
     {
@@ -18,6 +19,7 @@ namespace Voss.Atmosphere
         [SerializeField] [Range(0f, 1f)] private float volume = 1f;
         [SerializeField] private bool roomTone;
         [SerializeField] [Range(0f, 1f)] private float roomToneVolume = 0.35f;
+        [SerializeField] private SfxId roomToneSound = SfxId.RoomTone;
 
         private AudioSource tone;
         private float toneTarget;
@@ -26,7 +28,8 @@ namespace Voss.Atmosphere
         private bool zoned;
         private bool inside;
 
-        public void Configure(SfxId[] clips, Vector2 every, Vector2 dist, float vol, bool loopRoomTone = false, float toneVolume = 0.35f)
+        public void Configure(SfxId[] clips, Vector2 every, Vector2 dist, float vol, bool loopRoomTone = false, float toneVolume = 0.35f,
+            SfxId toneSound = SfxId.RoomTone)
         {
             sounds = clips;
             interval = every;
@@ -34,7 +37,11 @@ namespace Voss.Atmosphere
             volume = vol;
             roomTone = loopRoomTone;
             roomToneVolume = toneVolume;
+            roomToneSound = toneSound;
         }
+
+        private float toneLevel;
+        private AudioManager audioService;
 
         private void Start()
         {
@@ -43,10 +50,11 @@ namespace Voss.Atmosphere
             next = Time.time + Random.Range(interval.x, interval.y) * 0.5f;
 
             var audio = GameManager.Instance != null ? GameManager.Instance.Audio : null;
+            audioService = audio;
             if (roomTone && audio != null)
             {
                 tone = gameObject.AddComponent<AudioSource>();
-                tone.clip = audio.GetClip(SfxId.RoomTone, out float v);
+                tone.clip = audio.GetClip(roomToneSound, out float v);
                 tone.loop = true;
                 tone.spatialBlend = 0f;
                 // The room tone swells in instead of starting at full level with the scene.
@@ -69,8 +77,11 @@ namespace Voss.Atmosphere
 
         private void Update()
         {
-            if (tone != null && tone.volume < toneTarget)
-                tone.volume = Mathf.MoveTowards(tone.volume, toneTarget, toneTarget * Time.deltaTime / ToneFadeIn);
+            if (tone != null)
+            {
+                if (toneLevel < toneTarget) toneLevel = Mathf.MoveTowards(toneLevel, toneTarget, toneTarget * Time.deltaTime / ToneFadeIn);
+                tone.volume = toneLevel * (audioService != null ? audioService.AmbienceDuck : 1f);
+            }
             if (sounds == null || sounds.Length == 0) return;
             if (zoned && !inside) return;
             if (Time.time < next) return;

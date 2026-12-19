@@ -192,15 +192,15 @@ namespace Voss.EditorTools
             K.Dust(root.Find("FinalExperiment"), "Dust", new Vector3(-31f, 3.5f, -2.5f), new Vector3(28f, 6.5f, 17f), 10f, dust);
 
             K.Group(root, "Soundscape").AddComponent<AmbientSoundscape>().Configure(
-                new[] { SfxId.Drip, SfxId.Drip, SfxId.Creak, SfxId.Creak, SfxId.Knock, SfxId.DistantSteps },
-                new Vector2(9f, 22f), new Vector2(4f, 9f), 1f, true, 0.3f);
+                new[] { SfxId.Drip, SfxId.Drip, SfxId.PipeGroan, SfxId.PipeGroan, SfxId.Creak, SfxId.Knock, SfxId.DistantSteps, SfxId.Debris },
+                new Vector2(8f, 20f), new Vector2(4f, 10f), 1f, true, 0.3f, SfxId.LabTone);
 
             var whisperZone = K.TriggerBox(rooms[2], "WhisperZone", new Vector3(0f, 2f, 17f), new Vector3(8.4f, 4f, 12f));
             whisperZone.gameObject.AddComponent<AmbientSoundscape>().Configure(new[] { SfxId.Whisper }, new Vector2(6f, 14f), new Vector2(1.5f, 3f), 1f);
 
             // After REASON the hall itself begins to whisper (switched on by HallProgression).
             var hallWhispers = K.TriggerBox(root.Find("Entrance"), "HallWhispers", new Vector3(0f, 2.5f, 0f), new Vector3(32f, 5f, 14f));
-            hallWhispers.gameObject.AddComponent<AmbientSoundscape>().Configure(new[] { SfxId.Whisper, SfxId.DistantSteps }, new Vector2(8f, 16f), new Vector2(2f, 5f), 1f);
+            hallWhispers.gameObject.AddComponent<AmbientSoundscape>().Configure(new[] { SfxId.Whisper, SfxId.DistantSteps, SfxId.Whisper, SfxId.MusicBox }, new Vector2(8f, 16f), new Vector2(2f, 6f), 1f);
 
             // Behind the hidden door: applause for a performance nobody is watching.
             var scares = K.Group(root, "Scares").transform;

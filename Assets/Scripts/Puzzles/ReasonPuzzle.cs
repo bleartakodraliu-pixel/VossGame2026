@@ -98,10 +98,8 @@ namespace Voss.Puzzles
 
             if (gm != null)
             {
-                gm.VossSays("Interesting.", 2.2f);
-                yield return new WaitForSeconds(2.4f);
-                gm.VossSays("You are still looking for a key.", 3f);
-                yield return new WaitForSeconds(3.2f);
+                yield return new WaitForSeconds(gm.VossSays("Interesting.", 2.2f) + 0.5f);
+                yield return new WaitForSeconds(gm.VossSays("You are still looking for a key.", 3f) + 0.3f);
                 gm.VossSays("I never said there was one.", 3.2f);
             }
         }

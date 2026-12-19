@@ -16,6 +16,9 @@ namespace Voss.Narrative
     /// </summary>
     public class LaboratoryEntrance : MonoBehaviour, IInteractable
     {
+        /// <summary>Spoken by Voss over the black card (recorded: Tools/Audio/voice_script.json).</summary>
+        public const string WelcomeLine = "Welcome to the experiment.";
+
         [SerializeField] private IntroductionManager manager;
         [SerializeField] private Transform leftLeaf;
         [SerializeField] private Transform rightLeaf;
@@ -87,8 +90,10 @@ namespace Voss.Narrative
                 yield return ui.FadeTo(1f, 1.2f);
                 ui.Story.Open(null);
                 yield return ui.FadeTo(0f, 0.3f);
-                gm?.Audio.Play(SfxId.VossVoice, 0.8f);
-                yield return StoryCards.Play(new[] { "Welcome to the experiment." }, false);
+                var voice = VoiceOver.Find(WelcomeLine);
+                if (voice == null) gm?.Audio.Play(SfxId.VossVoice, 0.8f);
+                // His voice begins as the words fade in on the black card.
+                yield return StoryCards.Play(new[] { WelcomeLine }, false, _ => { if (voice != null) gm?.Audio.PlayVoice(voice); });
                 yield return ui.FadeTo(1f, 0.4f);
                 ui.Story.Close();
             }

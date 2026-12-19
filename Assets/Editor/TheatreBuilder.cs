@@ -26,7 +26,7 @@ namespace Voss.EditorTools
             var root = K.Group(null, "EmptyTheatre").transform;
             K.GlobalVolume(root, K.HorrorProfile("Theatre", 0.8f, 0.38f, 0.35f, new Color(1f, 0.95f, 0.88f)));
             K.Group(root, "Soundscape").AddComponent<AmbientSoundscape>().Configure(
-                new[] { SfxId.Creak, SfxId.Creak, SfxId.DistantSteps }, new Vector2(12f, 25f), new Vector2(5f, 10f), 1f, true, 0.25f);
+                new[] { SfxId.Creak, SfxId.Creak, SfxId.DistantSteps, SfxId.WindGust, SfxId.Debris, SfxId.MusicBox }, new Vector2(11f, 22f), new Vector2(5f, 10f), 1f, true, 0.25f);
 
             var house = BuildHouse(root);
             var sil = house.Silhouette;

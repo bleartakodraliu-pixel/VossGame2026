@@ -161,8 +161,7 @@ namespace Voss.Narrative
                 foreach (var line in FinalDialogue)
                 {
                     float dur = Mathf.Clamp(1.6f + line.Length * 0.06f, 2.5f, 6f);
-                    gm.VossSays(line, dur);
-                    yield return new WaitForSeconds(dur + 0.8f);
+                    yield return new WaitForSeconds(gm.VossSays(line, dur) + 0.8f);
                 }
             }
 

@@ -108,8 +108,7 @@ namespace Voss.Narrative
                 foreach (var line in VossDialogue)
                 {
                     float dur = Mathf.Clamp(1.4f + line.Length * 0.055f, 2.4f, 5.5f);
-                    gm.VossSays(line, dur);
-                    yield return new WaitForSeconds(dur + 0.5f);
+                    yield return new WaitForSeconds(gm.VossSays(line, dur) + 0.6f);
                 }
             }
 
@@ -125,10 +124,13 @@ namespace Voss.Narrative
             if (projectorLight != null) projectorLight.enabled = false;
             yield return new WaitForSeconds(1.6f);
 
-            // Voss's final message.
-            gm?.Audio.Play(SfxId.VossVoice, 0.9f);
+            // Voss's final message, in his own voice as it appears.
+            var finalVoice = VoiceOver.Find(FinalMessage);
+            float spoken = 0f;
+            if (finalVoice != null) spoken = gm != null ? gm.Audio.PlayVoice(finalVoice) : 0f;
+            else gm?.Audio.Play(SfxId.VossVoice, 0.9f);
             ui?.ShowMessage(FinalMessage, "— E. VOSS", 0f, 0.88f, UIFactory.Brass);
-            yield return new WaitForSeconds(6.5f);
+            yield return new WaitForSeconds(Mathf.Max(6.5f, spoken + 2f));
             ui?.HideMessage();
 
             StopCoroutine(look);

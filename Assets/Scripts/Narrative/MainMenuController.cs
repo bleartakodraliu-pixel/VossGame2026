@@ -23,7 +23,7 @@ namespace Voss.Narrative
                 ui.SetCursorFree(true);
                 ui.ShowMainMenu(OnNewGame, OnQuit);
             }
-            gm?.Audio.PlayMusic(MusicId.Drone, 3f);
+            gm?.Audio.PlayMusic(MusicId.Menu, 3f);
         }
 
         private void Update()

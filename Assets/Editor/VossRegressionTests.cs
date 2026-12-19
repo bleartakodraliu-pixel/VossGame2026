@@ -167,6 +167,66 @@ namespace Voss.EditorTools
             // Arrival: no self-opening lift-style doors.
             Open("01b_TheatreArrival");
             Check(FindAnywhere("DoorLeaf") == null && FindAnywhere("HouseArch") != null, "arrival: sliding door leaves replaced by the house arch");
+
+            AudioChecks();
+        }
+
+        /// <summary>
+        /// The rendered score and soundscape are in place, and every line Voss says - from code, from the
+        /// scenes' serialized fields - has a recording of exactly those words (Tools/Audio).
+        /// </summary>
+        private static void AudioChecks()
+        {
+            foreach (Voss.Audio.MusicId id in Enum.GetValues(typeof(Voss.Audio.MusicId)))
+            {
+                if (id == Voss.Audio.MusicId.None) continue;
+                var clip = Resources.Load<AudioClip>("Audio/Music/" + id);
+                Check(clip != null && clip.length > 8f, $"music '{id}' is rendered ({(clip != null ? clip.length.ToString("0") + " s" : "missing")})");
+            }
+            var rendered = new[]
+            {
+                Voss.Audio.SfxId.RoomTone, Voss.Audio.SfxId.LabTone, Voss.Audio.SfxId.MachineHum, Voss.Audio.SfxId.Static,
+                Voss.Audio.SfxId.TapeHiss, Voss.Audio.SfxId.TapeButton, Voss.Audio.SfxId.Drip, Voss.Audio.SfxId.Creak,
+                Voss.Audio.SfxId.Knock, Voss.Audio.SfxId.DistantSteps, Voss.Audio.SfxId.Whisper, Voss.Audio.SfxId.PipeGroan,
+                Voss.Audio.SfxId.WindGust, Voss.Audio.SfxId.MusicBox, Voss.Audio.SfxId.Debris, Voss.Audio.SfxId.Applause,
+                Voss.Audio.SfxId.Projector, Voss.Audio.SfxId.PowerDown, Voss.Audio.SfxId.DoorSlam,
+            };
+            var noClips = rendered.Where(id => Resources.LoadAll<AudioClip>("Audio/Sfx/" + id).Length == 0).ToList();
+            Check(noClips.Count == 0, "every soundscape id has rendered variants" + (noClips.Count > 0 ? " (missing: " + string.Join(", ", noClips) + ")" : ""));
+
+            var lines = new List<string>();
+            lines.AddRange(FinalRevealController.VossDialogue);
+            lines.Add(FinalRevealController.FinalMessage);
+            lines.AddRange(TheatreEndingController.FinalDialogue);
+            lines.Add(LaboratoryEntrance.WelcomeLine);
+            lines.Add(FinalQuestionTerminal.HintWatchCameraB);
+            lines.Add(FinalQuestionTerminal.HintWasHeEverIn);
+            var literal = new System.Text.RegularExpressions.Regex("VossSays\\(\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
+            foreach (var file in Directory.GetFiles("Assets/Scripts", "*.cs", SearchOption.AllDirectories))
+                foreach (System.Text.RegularExpressions.Match m in literal.Matches(File.ReadAllText(file)))
+                    lines.Add(System.Text.RegularExpressions.Regex.Unescape(m.Groups[1].Value));
+            Open("02_VossLaboratory");
+            int tapeLines = 0;
+            foreach (var tape in UnityEngine.Object.FindObjectsByType<TapeRecorder>(FindObjectsInactive.Include))
+            {
+                var arr = new SerializedObject(tape).FindProperty("lines");
+                for (int i = 0; i < arr.arraySize; i++) { lines.Add(arr.GetArrayElementAtIndex(i).stringValue); tapeLines++; }
+            }
+            foreach (var reveal in UnityEngine.Object.FindObjectsByType<DoorRevealSequence>(FindObjectsInactive.Include))
+            {
+                string l = new SerializedObject(reveal).FindProperty("vossLine").stringValue;
+                if (!string.IsNullOrEmpty(l)) lines.Add(l);
+            }
+            var all = lines.Where(l => !string.IsNullOrEmpty(l)).Distinct().ToList();
+            var unvoiced = all.Where(l => Voss.Audio.VoiceOver.Find(l) == null).ToList();
+            foreach (var l in unvoiced) Log("  no voice recording for: " + l);
+            Check(tapeLines >= 5, $"tape recorder lines found in the laboratory scene ({tapeLines})");
+            Check(all.Count >= 25 && unvoiced.Count == 0, $"every Voss line has a recording of its exact words ({all.Count - unvoiced.Count}/{all.Count})");
+
+            var labScape = UnityEngine.Object.FindObjectsByType<AmbientSoundscape>(FindObjectsInactive.Include)
+                .Select(a => new SerializedObject(a)).FirstOrDefault(so => so.FindProperty("roomTone").boolValue);
+            Check(labScape != null && labScape.FindProperty("roomToneSound").intValue == (int)Voss.Audio.SfxId.LabTone,
+                "laboratory room tone is the ventilation bed (LabTone)");
         }
 
         private static void CheckFacing(TheatreSeating seating, Vector3 targetWorld, string label)
@@ -327,6 +387,38 @@ namespace Voss.EditorTools
             float stride = walkSteps > 0 ? walked / walkSteps : 0f;
             Check(walkSteps >= 3 && stride > 0.6f && stride < 1.0f, $"walking plays steps synced to distance ({walkSteps} steps over {walked:0.0} m, stride {stride:0.00} m, surface {steps.LastSurface})");
             yield return 1f;
+
+            // Voss's voice: the tape speaks each subtitle from the frame it appears, and the subtitle
+            // stays exactly as long as the recording (plus the short tail).
+            var tape = UnityEngine.Object.FindAnyObjectByType<TapeRecorder>();
+            var audio = GameManager.Instance.Audio;
+            tape.Interact(interactor);
+            for (float waited = 0f; waited < 3f && string.IsNullOrEmpty(UIManager.Instance.SubtitleText); waited += Time.deltaTime) yield return 0f;
+            string firstLine = UIManager.Instance.SubtitleText;
+            float shownAt = Time.time;
+            var firstVoice = Voss.Audio.VoiceOver.Find(firstLine);
+            bool voiceWithText = firstVoice != null && audio.CurrentVoice == firstVoice;
+            yield return 0.6f;
+            float duck = audio.MusicDuck;
+            bool voiceEndedFirst = false;
+            while (UIManager.Instance.SubtitleText == firstLine && Time.time - shownAt < 10f)
+            {
+                if (!audio.VoicePlaying) voiceEndedFirst = true;
+                yield return 0f;
+            }
+            float onScreen = Time.time - shownAt;
+            float expected = firstVoice != null ? firstVoice.length + SubtitleController.VoiceTail : -1f;
+            Check(firstVoice != null && voiceWithText, $"tape: the first subtitle and its voice start in the same frame (\"{firstLine}\")");
+            Check(firstVoice != null && Mathf.Abs(onScreen - Mathf.Max(expected, 1.4f)) < 0.12f,
+                $"tape: the subtitle stays as long as the recording ({onScreen:0.00} s on screen, voice {(firstVoice != null ? firstVoice.length : 0f):0.00} s)");
+            Check(voiceEndedFirst, "tape: the voice has finished before its subtitle goes");
+            Check(duck < 0.7f, $"music ducks while Voss speaks (x{duck:0.00})");
+            for (float waited = 0f; waited < 3f && string.IsNullOrEmpty(UIManager.Instance.SubtitleText); waited += Time.deltaTime) yield return 0f;
+            string secondLine = UIManager.Instance.SubtitleText;
+            var secondVoice = Voss.Audio.VoiceOver.Find(secondLine);
+            Check(secondLine != firstLine && secondVoice != null && audio.CurrentVoice == secondVoice,
+                $"tape: the next subtitle comes with the recording of the same words (\"{secondLine}\")");
+            GameManager.Instance.Subtitles.Clear();
 
             // Final theatre: walk the centre aisle and a side aisle without being blocked.
             var final = GameObject.Find("VossLaboratory/FinalExperiment").transform;

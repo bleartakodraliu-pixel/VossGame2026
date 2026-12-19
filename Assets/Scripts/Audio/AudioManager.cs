@@ -5,20 +5,35 @@ using UnityEngine;
 namespace Voss.Audio
 {
     /// <summary>
-    /// Central 2D audio service. Loads an optional AudioLibrary from Resources and falls back
-    /// to procedural placeholder clips. Music is cross-faded; silence is a deliberate state.
+    /// Central audio service. Each sound comes from, in order: an optional AudioLibrary asset, the
+    /// rendered score and soundscape in Resources/Audio (Music/&lt;MusicId&gt;, Sfx/&lt;SfxId&gt;/ with one
+    /// or more variants), or a procedural placeholder. Music is cross-faded; silence is a deliberate
+    /// state. Voss's voice has its own channel, and while he speaks the music and the room tone
+    /// step back so every word is heard.
     /// </summary>
     public class AudioManager : MonoBehaviour
     {
         private const string LibraryResourcePath = "VossAudioLibrary";
+        private const string MusicFolder = "Audio/Music/";
+        private const string SfxFolder = "Audio/Sfx/";
         private const int SfxVoices = 6;
 
+        /// <summary>Playback level of each rendered cue (the files are mastered alike; this is the mix).</summary>
+        private static readonly Dictionary<MusicId, float> MusicLevels = new Dictionary<MusicId, float>
+        {
+            { MusicId.Menu, 0.55f }, { MusicId.Drone, 0.5f }, { MusicId.Laboratory, 0.42f },
+            { MusicId.Tension, 0.45f }, { MusicId.Resolve, 0.55f }, { MusicId.Ending, 0.55f },
+        };
+
         private AudioLibrary library;
-        private readonly Dictionary<SfxId, AudioClip> sfxCache = new Dictionary<SfxId, AudioClip>();
+        private readonly Dictionary<SfxId, AudioClip[]> sfxCache = new Dictionary<SfxId, AudioClip[]>();
+        private readonly Dictionary<SfxId, int> lastVariant = new Dictionary<SfxId, int>();
         private readonly Dictionary<MusicId, AudioClip> musicCache = new Dictionary<MusicId, AudioClip>();
         private readonly List<AudioSource> sfxSources = new List<AudioSource>();
         private AudioSource musicA;
         private AudioSource musicB;
+        private float levelA;
+        private float levelB;
         private bool musicOnA = true;
         private Coroutine musicFade;
 
@@ -36,6 +51,7 @@ namespace Voss.Audio
             }
             musicA = CreateMusicSource();
             musicB = CreateMusicSource();
+            CreateVoiceSources();
         }
 
         private AudioSource CreateMusicSource()
@@ -45,7 +61,16 @@ namespace Voss.Audio
             s.loop = true;
             s.spatialBlend = 0f;
             s.volume = 0f;
+            s.priority = 32;
             return s;
+        }
+
+        private void Update()
+        {
+            UpdateDucking();
+            musicA.volume = levelA * MusicDuck;
+            musicB.volume = levelB * MusicDuck;
+            if (voiceEmitter != null && voice3D.isPlaying) voice3D.transform.position = voiceEmitter.position;
         }
 
         // ---------------------------------------------------------------- SFX
@@ -131,12 +156,30 @@ namespace Voss.Audio
         {
             volume = 1f;
             if (library != null && library.TryGetSfx(id, out var libClip, out volume)) return libClip;
-            if (!sfxCache.TryGetValue(id, out var clip))
+            if (!sfxCache.TryGetValue(id, out var clips))
             {
-                clip = ProceduralAudio.CreateSfx(id);
-                sfxCache[id] = clip;
+                // Rendered variants first; the procedural placeholder only if there are none.
+                clips = Resources.LoadAll<AudioClip>(SfxFolder + id);
+                if (clips == null || clips.Length == 0) clips = new[] { ProceduralAudio.CreateSfx(id) };
+                else System.Array.Sort(clips, (a, b) => string.CompareOrdinal(a.name, b.name));
+                sfxCache[id] = clips;
             }
-            return clip;
+            return PickVariant(id, clips);
+        }
+
+        /// <summary>A random variant, never the same one twice in a row: the house breathes rather than repeats.</summary>
+        private AudioClip PickVariant(SfxId id, AudioClip[] clips)
+        {
+            if (clips.Length == 1) return clips[0];
+            int i;
+            if (lastVariant.TryGetValue(id, out int last))
+            {
+                i = Random.Range(0, clips.Length - 1);
+                if (i >= last) i++;
+            }
+            else i = Random.Range(0, clips.Length);
+            lastVariant[id] = i;
+            return clips[i];
         }
 
         private AudioSource GetFreeSource()
@@ -174,6 +217,87 @@ namespace Voss.Audio
             return positionalSources[positionalCursor];
         }
 
+        // -------------------------------------------------------------- voice
+
+        private AudioSource voice2D;
+        private AudioSource voice3D;
+        private Transform voiceEmitter;
+
+        /// <summary>True while one of Voss's recorded lines is playing.</summary>
+        public bool VoicePlaying => (voice2D != null && voice2D.isPlaying) || (voice3D != null && voice3D.isPlaying);
+
+        /// <summary>The recording playing now, or null.</summary>
+        public AudioClip CurrentVoice =>
+            voice2D != null && voice2D.isPlaying ? voice2D.clip : voice3D != null && voice3D.isPlaying ? voice3D.clip : null;
+
+        private void CreateVoiceSources()
+        {
+            voice2D = gameObject.AddComponent<AudioSource>();
+            voice2D.playOnAwake = false;
+            voice2D.spatialBlend = 0f;
+            voice2D.priority = 0;   // never stolen
+
+            var go = new GameObject("VossVoice3D");
+            go.transform.SetParent(transform, false);
+            voice3D = go.AddComponent<AudioSource>();
+            voice3D.playOnAwake = false;
+            voice3D.priority = 0;
+            // Mostly placed in the world (it comes from the machine), but never so far that a word is lost.
+            voice3D.spatialBlend = 0.7f;
+            voice3D.rolloffMode = AudioRolloffMode.Logarithmic;
+            voice3D.minDistance = 2.5f;
+            voice3D.maxDistance = 25f;
+            voice3D.spread = 40f;
+            voice3D.dopplerLevel = 0f;
+        }
+
+        /// <summary>
+        /// Plays one recorded line, cutting off any line still playing (subtitles never overlap, so
+        /// neither do voices). With an emitter the voice comes from that object, otherwise from the
+        /// laboratory's speakers everywhere at once. Returns the clip's length in seconds.
+        /// </summary>
+        public float PlayVoice(AudioClip clip, Transform emitter = null, float volume = 1f)
+        {
+            if (clip == null) return 0f;
+            StopVoice();
+            voiceEmitter = emitter;
+            var src = emitter != null ? voice3D : voice2D;
+            if (emitter != null) voice3D.transform.position = emitter.position;
+            src.clip = clip;
+            src.volume = volume;
+            src.Play();
+            duck = Mathf.Min(duck, 0.98f);   // start stepping back at once, not a frame late
+            return clip.length;
+        }
+
+        public void StopVoice()
+        {
+            if (voice2D != null) voice2D.Stop();
+            if (voice3D != null) voice3D.Stop();
+            voiceEmitter = null;
+        }
+
+        // ------------------------------------------------------------ ducking
+
+        private const float DuckDownSeconds = 0.35f;
+        private const float DuckUpSeconds = 1.4f;
+        private const float MusicDuckLevel = 0.45f;
+        private const float AmbienceDuckLevel = 0.65f;
+        private float duck = 1f; // 1 = nobody speaking, 0 = fully ducked
+
+        /// <summary>Multiplier for music while Voss speaks (smoothed).</summary>
+        public float MusicDuck => Mathf.Lerp(MusicDuckLevel, 1f, duck);
+
+        /// <summary>Multiplier for room tones and positional loops while Voss speaks (smoothed).</summary>
+        public float AmbienceDuck => Mathf.Lerp(AmbienceDuckLevel, 1f, duck);
+
+        private void UpdateDucking()
+        {
+            float target = VoicePlaying ? 0f : 1f;
+            float seconds = target < duck ? DuckDownSeconds : DuckUpSeconds;
+            duck = Mathf.MoveTowards(duck, target, Time.unscaledDeltaTime / seconds);
+        }
+
         // -------------------------------------------------------------- music
 
         public void PlayMusic(MusicId id, float fadeSeconds = 2f)
@@ -194,8 +318,8 @@ namespace Voss.Audio
 
         private IEnumerator CrossFade(MusicId id, float seconds)
         {
-            var from = musicOnA ? musicA : musicB;
             var to = musicOnA ? musicB : musicA;
+            float fromStart = musicOnA ? levelA : levelB;
             musicOnA = !musicOnA;
 
             float targetVol = 0f;
@@ -205,13 +329,13 @@ namespace Voss.Audio
                 if (clip != null)
                 {
                     to.clip = clip;
-                    to.volume = 0f;
+                    SetLevel(to, 0f);
                     to.Play();
                 }
                 else targetVol = 0f;
             }
+            var from = to == musicA ? musicB : musicA;
 
-            float fromStart = from.volume;
             float t = 0f;
             seconds = Mathf.Max(0.01f, seconds);
             while (t < seconds)
@@ -219,14 +343,20 @@ namespace Voss.Audio
                 t += Time.unscaledDeltaTime;
                 float k = Mathf.Clamp01(t / seconds);
                 // Equal-power curves: no dip in loudness halfway through the cross-fade.
-                from.volume = fromStart * Mathf.Cos(k * Mathf.PI * 0.5f);
-                to.volume = targetVol * Mathf.Sin(k * Mathf.PI * 0.5f);
+                SetLevel(from, fromStart * Mathf.Cos(k * Mathf.PI * 0.5f));
+                SetLevel(to, targetVol * Mathf.Sin(k * Mathf.PI * 0.5f));
                 yield return null;
             }
             from.Stop();
-            from.volume = 0f;
-            to.volume = targetVol;
+            SetLevel(from, 0f);
+            SetLevel(to, targetVol);
             musicFade = null;
+        }
+
+        private void SetLevel(AudioSource source, float level)
+        {
+            if (source == musicA) levelA = level; else levelB = level;
+            source.volume = level * MusicDuck;
         }
 
         private AudioClip GetMusic(MusicId id, out float volume)
@@ -235,9 +365,11 @@ namespace Voss.Audio
             if (library != null && library.TryGetMusic(id, out var libClip, out volume)) return libClip;
             if (!musicCache.TryGetValue(id, out var clip))
             {
-                clip = ProceduralAudio.CreateMusic(id);
+                clip = Resources.Load<AudioClip>(MusicFolder + id);
+                if (clip == null) clip = ProceduralAudio.CreateMusic(id);
                 musicCache[id] = clip;
             }
+            if (clip != null && MusicLevels.TryGetValue(id, out float level) && clip.name == id.ToString()) volume = level;
             return clip;
         }
     }

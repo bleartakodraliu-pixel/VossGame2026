@@ -24,7 +24,7 @@ namespace Voss.EditorTools
             var root = K.Group(null, "TheatreArrival").transform;
             K.GlobalVolume(root, K.HorrorProfile("Arrival", 0.9f, 0.42f, 0.42f, new Color(0.92f, 0.95f, 1f)));
             K.Group(root, "Soundscape").AddComponent<AmbientSoundscape>().Configure(
-                new[] { SfxId.Creak, SfxId.Creak, SfxId.Drip }, new Vector2(10f, 22f), new Vector2(5f, 10f), 1f, true, 0.25f);
+                new[] { SfxId.Creak, SfxId.Creak, SfxId.Drip, SfxId.WindGust, SfxId.Debris }, new Vector2(10f, 22f), new Vector2(5f, 10f), 1f, true, 0.25f);
 
             var house = TheatreBuilder.BuildHouse(root, seats: true, lobbyDoorway: true);
             house.Silhouette.SetActive(false); // the chamber has been empty for twenty years

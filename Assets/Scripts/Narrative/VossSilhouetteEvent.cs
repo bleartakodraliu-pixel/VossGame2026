@@ -107,7 +107,7 @@ namespace Voss.Narrative
             yield return new WaitForSeconds(0.5f);
             if (wallWriting != null) wallWriting.SetActive(true);
             yield return new WaitForSeconds(2.5f);
-            gm?.Audio.PlayMusic(MusicId.Drone, 5f);
+            gm?.Audio.PlayMusic(MusicId.Laboratory, 5f);
         }
 
         private void FaceTowards(Vector3 point)

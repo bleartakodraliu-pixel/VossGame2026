@@ -97,12 +97,11 @@ namespace Voss.Narrative
             if (ui != null) yield return ui.ShowMessageSequence(new[] { "THE REAL FINAL TEST" }, 3f, 0f, UIFactory.Brass);
             if (gm != null)
             {
-                gm.VossSays("Three principles. One performance. Watch it again.", 4f);
-                yield return new WaitForSeconds(4.2f);
+                yield return new WaitForSeconds(gm.VossSays("Three principles. One performance. Watch it again.", 4f) + 0.4f);
                 gm.VossSays("A door has opened in the hall. The final experiment is waiting.", 4f);
             }
             ui?.ShowObjective(FinalObjective);
-            gm?.Audio.PlayMusic(MusicId.Drone, 6f);
+            gm?.Audio.PlayMusic(MusicId.Tension, 6f);
         }
 
         private void ApplyFinaleWorldState()

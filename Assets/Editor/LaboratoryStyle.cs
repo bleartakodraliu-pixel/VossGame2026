@@ -105,7 +105,7 @@ namespace Voss.EditorTools
 
             var glow = K.PointLight(t, "TankGlow", new Vector3(0f, 1.5f, 0f), new Color(1f, 0.15f, 0.1f), 2.6f, 6.5f);
             glow.gameObject.AddComponent<LightFlicker>().Configure(0.12f, new Vector2(8f, 16f), 0.1f);
-            t.gameObject.AddComponent<LoopingSound>().Configure(SfxId.RoomTone, 0.35f, 5f);
+            t.gameObject.AddComponent<LoopingSound>().Configure(SfxId.MachineHum, 0.4f, 6f);
 
             // Control console beside it.
             var c = K.Group(parent, "TankConsole", at + new Vector3(-0.15f, 0f, -1.4f)).transform;

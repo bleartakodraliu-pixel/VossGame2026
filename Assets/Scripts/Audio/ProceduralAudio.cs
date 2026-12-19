@@ -42,6 +42,15 @@ namespace Voss.Audio
                 case SfxId.RoomTone:        return RoomTone();
                 case SfxId.ClockTick:       return Build("sfx_tick", 0.06f, t => (Sine(t, 3200f) * 0.25f + Noise(t) * 0.15f) * Mathf.Exp(-t * 160f));
                 case SfxId.Static:          return Build("sfx_static", 2f, t => Noise(t) * 0.1f + Square(t, 60f) * 0.015f);
+                // Placeholders for the rendered soundscape (Resources/Audio/Sfx), used only if it is missing.
+                case SfxId.LabTone:         return RoomTone();
+                case SfxId.MachineHum:      return Build("sfx_machinehum", 4f, t => Sine(t, 50f) * 0.12f + Sine(t, 100f) * 0.06f + Sine(t, 150f) * 0.03f);
+                case SfxId.TapeHiss:        return Build("sfx_tapehiss", 2f, t => Noise(t) * 0.03f + Sine(t, 50f) * 0.01f);
+                case SfxId.TapeButton:      return Build("sfx_tapebutton", 0.15f, t => (Sine(t, 160f) * 0.5f + Noise(t) * 0.2f) * Mathf.Exp(-t * 60f));
+                case SfxId.PipeGroan:       return Creak();
+                case SfxId.WindGust:        return Build("sfx_windgust", 3f, t => Noise(t) * 0.08f * Mathf.Sin(Mathf.PI * t / 3f));
+                case SfxId.MusicBox:        return Build("sfx_musicbox", 3f, t => (Sine(t, 440f) * Env(t, 0.002f, 0.9f) + Sine(t, 587.3f) * Env(t - 0.9f, 0.002f, 0.9f) + Sine(t, 698.5f) * Env(t - 1.8f, 0.002f, 1.1f)) * 0.2f);
+                case SfxId.Debris:          return Build("sfx_debris", 1f, t => Noise(t) * 0.2f * Mathf.Exp(-t * 4f) * (Mathf.PerlinNoise(t * 60f, 0.3f) > 0.6f ? 1f : 0.1f));
                 default:                    return Build("sfx_default", 0.2f, t => Sine(t, 440f) * 0.2f * Env(t, 0.01f, 0.15f));
             }
         }
@@ -51,6 +60,9 @@ namespace Voss.Audio
             switch (id)
             {
                 case MusicId.Drone:
+                case MusicId.Menu:
+                case MusicId.Laboratory:
+                case MusicId.Tension:
                     return Build("music_drone", 12f, t => (Sine(t, 55f) * 0.18f + Sine(t, 82.4f) * 0.08f + Sine(t, 110f) * 0.05f * (0.5f + 0.5f * Mathf.Sin(t * 0.4f))) * Loop(t, 12f), loop: true);
                 case MusicId.Resolve:
                     return Build("music_resolve", 10f, t => (Sine(t, 261.6f) * 0.12f + Sine(t, 329.6f) * 0.1f + Sine(t, 392f) * 0.1f + Sine(t, 523.2f) * 0.06f) * Env(t, 1.5f, 9f));

@@ -136,15 +136,13 @@ namespace Voss.Narrative
                 l.intensity *= 0.6f;
             }
             foreach (var l in emergencyLights) if (l != null) l.intensity *= 0.35f;
-            gm?.Audio.PlayMusic(MusicId.Drone, 4f);
+            gm?.Audio.PlayMusic(MusicId.Laboratory, 4f);
             if (gm != null)
             {
                 UIManager.Instance?.ShowMessage("FIND A WAY OUT", "OBJECTIVE", 4f, 0f, UIFactory.Brass);
                 yield return new WaitForSeconds(4.4f);
-                gm.VossSays("Every wrong answer is recorded. Five, and we begin again.", 4f);
-                yield return new WaitForSeconds(4.4f);
-                gm.VossSays("One door is open to you. The others will open when you have earned them.", 4f);
-                yield return new WaitForSeconds(4.4f);
+                yield return new WaitForSeconds(gm.VossSays("Every wrong answer is recorded. Five, and we begin again.", 4f) + 0.45f);
+                yield return new WaitForSeconds(gm.VossSays("One door is open to you. The others will open when you have earned them.", 4f) + 0.45f);
                 gm.Subtitles.Show(VossInput.Hint("(TAB - evidence and current objective)", "(EVIDENCE - evidence and current objective)"), 4f);
             }
         }

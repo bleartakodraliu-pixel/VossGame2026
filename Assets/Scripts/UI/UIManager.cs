@@ -259,6 +259,7 @@ namespace Voss.UI
         }
 
         public void SetSubtitle(string text) { subtitle.text = text ?? string.Empty; }
+        public string SubtitleText => subtitle != null ? subtitle.text : string.Empty;
 
         /// <summary>Quiet current-objective line, top left.</summary>
         public void ShowObjective(string text) { objective.Show(text); }

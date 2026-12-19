@@ -1,0 +1,49 @@
+{
+  "_comment": "Every line Edwin Voss speaks. 'text' must be exactly the subtitle shown in game (it is also the lookup key). 'speak' only changes pronunciation, never the words (e.g. REASON -> Reason). fx: radio = laboratory speakers / projector, tape = the reel-to-reel recorder.",
+  "voice": "am_michael",
+  "lang": "en-us",
+  "speed": 0.9,
+  "sentence_pause": 0.34,
+  "lines": [
+    { "where": "LaboratoryEntrance (story card)", "fx": "radio", "text": "Welcome to the experiment." },
+
+    { "where": "LabEntranceSequence", "fx": "radio", "text": "Every wrong answer is recorded. Five, and we begin again." },
+    { "where": "LabEntranceSequence", "fx": "radio", "text": "One door is open to you. The others will open when you have earned them." },
+
+    { "where": "PerceptionPuzzle (wrong)", "fx": "radio", "text": "You looked. You did not observe." },
+    { "where": "PerceptionPuzzle (solved)", "fx": "radio", "text": "Observation is a decision. You made one." },
+    { "where": "DoorRevealSequence (REASON)", "fx": "radio", "text": "The second door is open. REASON is waiting.", "speak": "The second door is open. Reason is waiting." },
+
+    { "where": "ReasonPuzzle (wrong)", "fx": "radio", "text": "An assumption costs you." },
+    { "where": "ReasonPuzzle (solved)", "fx": "radio", "text": "Interesting.", "speed": 0.82 },
+    { "where": "ReasonPuzzle (solved)", "fx": "radio", "text": "You are still looking for a key." },
+    { "where": "ReasonPuzzle (solved)", "fx": "radio", "text": "I never said there was one." },
+    { "where": "DoorRevealSequence (MEMORY)", "fx": "radio", "text": "One door remains. You already know the number." },
+
+    { "where": "MemoryPuzzle (wrong)", "fx": "radio", "text": "Look backward." },
+
+    { "where": "FinalInvestigationController", "fx": "radio", "text": "Three principles. One performance. Watch it again." },
+    { "where": "FinalInvestigationController", "fx": "radio", "text": "A door has opened in the hall. The final experiment is waiting." },
+    { "where": "FinalQuestionTerminal (hint)", "fx": "radio", "text": "You are still asking how he got out. Watch the second screen: Camera B." },
+    { "where": "FinalQuestionTerminal (hint)", "fx": "radio", "text": "You are still asking how he got out. Ask whether he was ever in." },
+
+    { "where": "FinalRevealController", "fx": "radio", "text": "For years, everyone asked me the same question." },
+    { "where": "FinalRevealController", "fx": "radio", "text": "How did Voss escape?" },
+    { "where": "FinalRevealController", "fx": "radio", "text": "Nobody asked whether I entered." },
+    { "where": "FinalRevealController", "fx": "radio", "text": "They applauded a beam of light in an empty glass box." },
+    { "where": "FinalRevealController", "fx": "radio", "text": "I was testing whether you could stop believing the story I gave you." },
+    { "where": "FinalRevealController (final message)", "fx": "radio", "text": "The greatest illusion is not what you see.\nIt's what you believe.", "pause": 0.5 },
+
+    { "where": "TapeRecorder", "fx": "tape", "text": "Session forty-one." },
+    { "where": "TapeRecorder", "fx": "tape", "text": "Ask them what they saw, and they describe it perfectly." },
+    { "where": "TapeRecorder", "fx": "tape", "text": "Ask them what they heard, and they describe it perfectly." },
+    { "where": "TapeRecorder", "fx": "tape", "text": "Nobody remembers what they were not shown." },
+    { "where": "TapeRecorder", "fx": "tape", "text": "Do you remember where you were sitting? I do.", "pause": 0.55 },
+
+    { "where": "TheatreArrivalSequence (unused scene)", "fx": "radio", "text": "Welcome back. I've been waiting for you." },
+    { "where": "TheatreEndingController (unused scene)", "fx": "radio", "text": "You came here looking for a man." },
+    { "where": "TheatreEndingController (unused scene)", "fx": "radio", "text": "But I wanted you to question an idea." },
+    { "where": "TheatreEndingController (unused scene)", "fx": "radio", "text": "The trick was never disappearing." },
+    { "where": "TheatreEndingController (unused scene)", "fx": "radio", "text": "The trick was making the world keep looking for me." }
+  ]
+}

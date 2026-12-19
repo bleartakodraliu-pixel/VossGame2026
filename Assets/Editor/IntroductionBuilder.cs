@@ -64,7 +64,8 @@ namespace Voss.EditorTools
             foreach (Transform child in root)
                 if (child.name == "StageRed") child.gameObject.AddComponent<LightFlicker>().Configure(0.2f, new Vector2(5f, 12f), 0.5f);
             K.Group(root, "Soundscape").AddComponent<AmbientSoundscape>().Configure(
-                new[] { SfxId.DistantSteps, SfxId.Creak, SfxId.Creak, SfxId.Whisper, SfxId.Drip }, new Vector2(10f, 20f), new Vector2(5f, 10f), 1f, true, 0.25f);
+                new[] { SfxId.DistantSteps, SfxId.Creak, SfxId.Creak, SfxId.WindGust, SfxId.Debris, SfxId.Drip, SfxId.Whisper, SfxId.MusicBox },
+                new Vector2(9f, 18f), new Vector2(5f, 11f), 1f, true, 0.25f);
 
             manager.Configure(player, new List<Light> { alarmLight, stairs }, new List<GameObject> { alarm, hum });
             root.gameObject.AddComponent<GameRestartController>();

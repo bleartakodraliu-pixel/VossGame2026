@@ -19,12 +19,15 @@ namespace Voss.Atmosphere
         }
 
         private AudioSource source;
+        private AudioManager audioService;
         private float target;
+        private float level;
 
         private void Start()
         {
             var audio = GameManager.Instance != null ? GameManager.Instance.Audio : null;
             if (audio == null) return;
+            audioService = audio;
             source = gameObject.AddComponent<AudioSource>();
             source.clip = audio.GetClip(sound, out float v);
             source.loop = true;
@@ -41,8 +44,9 @@ namespace Voss.Atmosphere
 
         private void Update()
         {
-            if (source != null && source.volume < target)
-                source.volume = Mathf.MoveTowards(source.volume, target, target * Time.deltaTime / 1.5f);
+            if (source == null) return;
+            if (level < target) level = Mathf.MoveTowards(level, target, target * Time.deltaTime / 1.5f);
+            source.volume = level * audioService.AmbienceDuck;
         }
     }
 }

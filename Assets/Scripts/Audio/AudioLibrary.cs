@@ -31,7 +31,16 @@ namespace Voss.Audio
         DoorSlam,
         RoomTone,
         ClockTick,
-        Static
+        Static,
+        // Soundscape (appended for the same reason)
+        LabTone,
+        MachineHum,
+        TapeHiss,
+        TapeButton,
+        PipeGroan,
+        WindGust,
+        MusicBox,
+        Debris
     }
 
     /// <summary>What the player is walking on; picks the footstep variant set.</summary>
@@ -40,15 +49,19 @@ namespace Voss.Audio
     public enum MusicId
     {
         None,
-        Drone,
+        Drone,      // the theatre
         Resolve,
-        Ending
+        Ending,
+        Menu,
+        Laboratory,
+        Tension     // the final experiment
     }
 
     /// <summary>
     /// Optional asset: create via Assets > Create > Voss > Audio Library and place it at
-    /// Resources/VossAudioLibrary. Any clip left empty falls back to a procedural placeholder,
-    /// so the game is fully audible before real assets exist.
+    /// Resources/VossAudioLibrary; a clip assigned here overrides everything else. Without one the
+    /// game uses the rendered score and soundscape in Resources/Audio (see Tools/Audio), and any id
+    /// missing there falls back to a procedural placeholder.
     /// </summary>
     [CreateAssetMenu(fileName = "VossAudioLibrary", menuName = "Voss/Audio Library")]
     public class AudioLibrary : ScriptableObject
