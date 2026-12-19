@@ -36,6 +36,7 @@ namespace Voss.Narrative
         private void OnNewGame()
         {
             UIManager.Instance?.SetCursorFree(false);
+            GameIntro.Pending = true;
             GameManager.Instance?.StartNewGame();
         }
 

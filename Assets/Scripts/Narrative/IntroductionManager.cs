@@ -44,6 +44,15 @@ namespace Voss.Narrative
 
             // Scene reloaded after the letter was already taken.
             if (gm != null && gm.Evidence.Has(EvidenceIds.Letter)) OnLetterCollected(false);
+            // A new game opens with the backstory and the briefing, then the first objective.
+            else if (GameIntro.Pending) StartCoroutine(Opening());
+        }
+
+        private IEnumerator Opening()
+        {
+            yield return GameIntro.Play();
+            yield return new WaitForSeconds(0.8f);
+            if (!LetterCollected) UIManager.Instance?.ShowObjective(FirstObjective);
         }
 
         private void SetGuidance(bool on)

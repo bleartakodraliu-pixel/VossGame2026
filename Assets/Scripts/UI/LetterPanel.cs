@@ -18,9 +18,12 @@ namespace Voss.UI
     {
         private static readonly Vector2 SheetSize = new Vector2(640f, 860f);
         private static readonly Vector2 EnvelopeSize = new Vector2(600f, 380f);
-        private static readonly Color EnvelopeColor = new Color(0.06f, 0.055f, 0.06f, 1f);
-        private static readonly Color EnvelopeEdge = new Color(0.12f, 0.11f, 0.12f, 1f);
-        private static readonly Color SealColor = new Color(0.45f, 0.05f, 0.05f, 1f);
+        // Voss's envelopes are black, but on the dark backdrop they need a lighter charcoal and a brass
+        // edge to read as an object at all.
+        private static readonly Color EnvelopeColor = new Color(0.17f, 0.16f, 0.17f, 1f);
+        private static readonly Color EnvelopeEdge = new Color(0.1f, 0.095f, 0.1f, 1f);
+        private static readonly Color FlapColor = new Color(0.21f, 0.2f, 0.21f, 1f);
+        private static readonly Color SealColor = new Color(0.62f, 0.07f, 0.06f, 1f);
 
         private enum Mode { Letter, Card }
 
@@ -28,6 +31,7 @@ namespace Voss.UI
         private readonly RectTransform stage;
         private readonly RectTransform envelope;
         private readonly RectTransform envBack;
+        private readonly RectTransform folded;
         private readonly RectTransform pocket;
         private readonly RectTransform flap;
         private readonly CanvasGroup envelopeGroup;
@@ -66,6 +70,7 @@ namespace Voss.UI
             envelopeGroup = envelope.gameObject.AddComponent<CanvasGroup>();
             envelopeGroup.blocksRaycasts = false;
             envBack = UIFactory.Panel(envelope, "Back", EnvelopeEdge, true);
+            AddEdge(envBack);
 
             // 2. The sheet: aged paper with a darker margin, the content, and (for the first letter) the ticket.
             paper = UIFactory.Panel(stage, "Paper", new Color(0.5f, 0.43f, 0.31f, 1f), false);
@@ -115,23 +120,42 @@ namespace Voss.UI
             UIFactory.Place(number.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -10f), new Vector2(260f, 72f));
             ticket = tk.gameObject;
 
-            // The envelope's front pocket and flap are drawn over the paper while it is inside.
+            // The folded letter inside the envelope: its own small sheet (the full-size paper only appears
+            // once it opens), so nothing is squashed and the layering inside the envelope never changes:
+            // Back, [Flap when open], Folded, Pocket, [Flap when closed].
+            folded = UIFactory.Panel(envelope, "Folded", new Color(0.62f, 0.54f, 0.4f, 1f), false);
+            UIFactory.Place(folded, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -30f), new Vector2(EnvelopeSize.x - 70f, EnvelopeSize.y - 60f));
+            folded.GetComponent<Image>().raycastTarget = false;
+            var foldedEdge = folded.gameObject.AddComponent<Outline>();
+            foldedEdge.effectColor = new Color(0.3f, 0.22f, 0.13f, 1f);
+            foldedEdge.effectDistance = new Vector2(2f, -2f);
+            var crease = UIFactory.Panel(folded, "Crease", new Color(0.45f, 0.38f, 0.27f, 0.6f), false);
+            UIFactory.Place(crease, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(EnvelopeSize.x - 70f, 2f));
+            crease.GetComponent<Image>().raycastTarget = false;
+
+            // The envelope's front pocket: drawn over the folded letter while it is inside.
             pocket = UIFactory.Panel(envelope, "Pocket", EnvelopeColor, false);
             UIFactory.Place(pocket, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(EnvelopeSize.x, EnvelopeSize.y * 0.86f));
+            pocket.GetComponent<Image>().raycastTarget = false;
+            AddEdge(pocket);
             foreach (float side in new[] { -1f, 1f })
             {
-                // The two diagonal folds of the pocket.
-                var seam = UIFactory.Panel(pocket, "Seam", new Color(0.13f, 0.12f, 0.13f, 1f), false);
+                // The two diagonal folds of the pocket, from the bottom corners to the middle.
+                var seam = UIFactory.Panel(pocket, "Seam", new Color(0.29f, 0.27f, 0.27f, 1f), false);
                 UIFactory.Place(seam, new Vector2(0.5f + side * 0.25f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -36f), new Vector2(3f, 330f));
                 seam.localRotation = Quaternion.Euler(0f, 0f, side * 58f);
+                seam.GetComponent<Image>().raycastTarget = false;
             }
             pocket.gameObject.AddComponent<RectMask2D>();
             flap = UIFactory.Empty(envelope, "Flap");
             UIFactory.Place(flap, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(EnvelopeSize.x, EnvelopeSize.y * 0.56f));
             var flapImage = flap.gameObject.AddComponent<Image>();
             flapImage.sprite = Triangle();
-            flapImage.color = new Color(0.085f, 0.08f, 0.085f, 1f);
+            flapImage.color = FlapColor;
             flapImage.raycastTarget = false;
+            var flapEdge = flap.gameObject.AddComponent<Outline>();
+            flapEdge.effectColor = new Color(UIFactory.Brass.r, UIFactory.Brass.g, UIFactory.Brass.b, 0.45f);
+            flapEdge.effectDistance = new Vector2(1.5f, -1.5f);
             var sealRt = UIFactory.Panel(flap, "Seal", SealColor, false);
             UIFactory.Place(sealRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(0f, 12f), new Vector2(64f, 64f));
             seal = sealRt.GetComponent<Image>();
@@ -164,6 +188,8 @@ namespace Voss.UI
         {
             mode = Mode.Letter;
             body.text = text;
+            body.rectTransform.anchoredPosition = new Vector2(0f, -104f);
+            body.alignment = TextAnchor.UpperLeft;
             word.text = string.Empty;
             body.gameObject.SetActive(true);
             word.gameObject.SetActive(false);
@@ -182,10 +208,17 @@ namespace Voss.UI
         public void OpenEnvelope(string content, Action closed, bool animate = true)
         {
             mode = Mode.Card;
-            body.text = string.Empty;
-            word.text = content;
-            body.gameObject.SetActive(false);
+            // "WORD\n\nmessage": the word is set large at the top, Voss's message beneath it.
+            SplitCard(content, out string title, out string message);
+            word.text = title;
+            body.text = message;
+            bool hasMessage = message.Length > 0;
+            body.gameObject.SetActive(hasMessage);
             word.gameObject.SetActive(true);
+            word.rectTransform.anchoredPosition = hasMessage ? new Vector2(0f, 250f) : new Vector2(0f, 10f);
+            word.rectTransform.sizeDelta = new Vector2(SheetSize.x - 36f - 96f, hasMessage ? 140f : 200f);
+            body.rectTransform.anchoredPosition = hasMessage ? new Vector2(0f, -250f) : new Vector2(0f, -104f);
+            body.alignment = TextAnchor.UpperCenter;
             ticket.SetActive(false);
             barHint.text = string.Empty;
             primaryLabel.text = VossInput.Hint("[E]  Put Away", "PUT AWAY");
@@ -218,7 +251,7 @@ namespace Voss.UI
         private void Apply()
         {
             float D(float a, float b) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a, b, t));
-            Vector2 folded = new Vector2(0.82f, 0.4f);
+            const float foldedHeight = 0.4f;
             Vector2 envPos = new Vector2(0f, -120f);
             if (withEnvelope)
             {
@@ -235,37 +268,37 @@ namespace Voss.UI
                 seal.rectTransform.localScale = Vector3.one * (1f + 0.25f * sealGone);
 
                 // The flap turns back about its hinge (the top edge); past halfway it is behind the letter.
+                // Layer order is set absolutely every frame (never relative to a moving sibling).
                 float flapK = D(SealBreak, FlapEnd);
                 flap.localRotation = Quaternion.Euler(180f * flapK, 0f, 0f);
-                flap.SetSiblingIndex(flapK > 0.5f ? envBack.GetSiblingIndex() + 1 : envelope.childCount - 1);
+                bool flapBehind = flapK > 0.5f;
+                envBack.SetSiblingIndex(0);
+                if (flapBehind) { flap.SetSiblingIndex(1); folded.SetSiblingIndex(2); pocket.SetSiblingIndex(3); }
+                else { folded.SetSiblingIndex(1); pocket.SetSiblingIndex(2); flap.SetSiblingIndex(3); }
 
-                // The folded letter: hidden in the pocket, rises out, then moves up and opens.
+                // The folded letter rises out of the pocket; then the full sheet takes its place and opens.
                 float rise = D(FlapEnd, RiseEnd);
                 float open = D(RiseEnd, OpenEnd);
-                paper.SetParent(open > 0f ? stage : envelope, false);
-                if (open <= 0f)
-                {
-                    paper.SetSiblingIndex(pocket.GetSiblingIndex());
-                    paper.anchorMin = paper.anchorMax = new Vector2(0.5f, 0.5f);
-                    paper.anchoredPosition = new Vector2(0f, Mathf.Lerp(-30f, 190f, rise));
-                    paper.localScale = new Vector3(folded.x, folded.y, 1f);
-                }
-                else
-                {
-                    paper.SetAsLastSibling();
-                    paper.anchoredPosition = Vector2.Lerp(envPos + new Vector2(0f, 190f), Vector2.zero, open);
-                    paper.localScale = new Vector3(Mathf.Lerp(folded.x, 1f, open), Mathf.Lerp(folded.y, 1f, open), 1f);
-                }
+                folded.gameObject.SetActive(open <= 0f);
+                folded.anchoredPosition = new Vector2(0f, Mathf.Lerp(-30f, 200f, rise));
+                paper.gameObject.SetActive(open > 0f);
+                paper.SetParent(stage, false);
+                paper.SetAsLastSibling();
+                Vector2 start = envPos + new Vector2(0f, 200f);
+                Vector2 startScale = new Vector2((EnvelopeSize.x - 70f) / SheetSize.x, (EnvelopeSize.y - 60f) / SheetSize.y);
+                paper.anchoredPosition = Vector2.Lerp(start, Vector2.zero, open);
+                paper.localScale = new Vector3(Mathf.Lerp(startScale.x, 1f, open), Mathf.Lerp(startScale.y, 1f, open), 1f);
                 contentGroup.alpha = D(RiseEnd + 0.25f, OpenEnd);
             }
             else
             {
                 envelope.gameObject.SetActive(false);
+                paper.gameObject.SetActive(true);
                 paper.SetParent(stage, false);
                 paper.SetAsLastSibling();
                 float open = D(0f, UnfoldOnly);
                 paper.anchoredPosition = new Vector2(0f, -30f * (1f - open));
-                paper.localScale = new Vector3(Mathf.Lerp(0.92f, 1f, open), Mathf.Lerp(folded.y, 1f, open), 1f);
+                paper.localScale = new Vector3(Mathf.Lerp(0.92f, 1f, open), Mathf.Lerp(foldedHeight, 1f, open), 1f);
                 contentGroup.alpha = D(UnfoldOnly * 0.4f, UnfoldOnly);
             }
             barGroup.alpha = D(Duration - 0.25f, Duration + 0.2f);
@@ -301,6 +334,23 @@ namespace Voss.UI
             var cb = onTake;
             onTake = null;
             cb?.Invoke();
+        }
+
+        /// <summary>Splits "WORD\n\nmessage" into the word and the message (the message may be empty).</summary>
+        public static void SplitCard(string content, out string title, out string message)
+        {
+            content = (content ?? string.Empty).Replace("\r", string.Empty);
+            int cut = content.IndexOf("\n\n", StringComparison.Ordinal);
+            title = (cut < 0 ? content : content.Substring(0, cut)).Trim();
+            message = cut < 0 ? string.Empty : content.Substring(cut + 2).Trim();
+        }
+
+        /// <summary>A thin brass rim so the dark envelope reads against the dark backdrop.</summary>
+        private static void AddEdge(RectTransform rt)
+        {
+            var o = rt.gameObject.AddComponent<Outline>();
+            o.effectColor = new Color(UIFactory.Brass.r, UIFactory.Brass.g, UIFactory.Brass.b, 0.55f);
+            o.effectDistance = new Vector2(1.5f, -1.5f);
         }
 
         // ---------------------------------------------------------------- sprites

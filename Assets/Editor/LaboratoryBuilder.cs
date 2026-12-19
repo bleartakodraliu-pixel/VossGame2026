@@ -449,7 +449,7 @@ namespace Voss.EditorTools
             var card = SealedEnvelope(cab.transform, "READEnvelope", new Vector3(-0.17f, -0.31f, 0f),
                 Quaternion.Euler(0f, 0f, 78f) * Quaternion.Euler(0f, 90f, 0f));
             card.AddComponent<EvidencePickup>().Configure(EvidenceIds.Read, "READ. One word. Nothing else on the card.");
-            card.GetComponent<EvidencePickup>().ConfigureLetter("READ");
+            card.GetComponent<EvidencePickup>().ConfigureLetter(EvidenceManager.ReadLetter);
             K.PointLight(cab.transform, "CabinetLight", new Vector3(-0.32f, 0.28f, 0f), new Color(1f, 0.86f, 0.62f), 0.75f, 1.4f);
 
             var lights = new List<Light>
@@ -554,11 +554,18 @@ namespace Voss.EditorTools
             var g = K.Group(parent, name, pos);
             g.transform.localRotation = rot;
             var t = g.transform;
-            K.Box(t, "Body", Vector3.zero, new Vector3(0.2f, 0.004f, 0.13f), K.Mats.Silhouette, false);
-            K.Box(t, "FlapA", new Vector3(-0.05f, 0.0025f, 0.03f), new Vector3(0.12f, 0.0015f, 0.004f), K.Mats.Grey, false).transform.localRotation = Quaternion.Euler(0f, 30f, 0f);
-            K.Box(t, "FlapB", new Vector3(0.05f, 0.0025f, 0.03f), new Vector3(0.12f, 0.0015f, 0.004f), K.Mats.Grey, false).transform.localRotation = Quaternion.Euler(0f, -30f, 0f);
-            K.Prim(t, "Seal", PrimitiveType.Cylinder, new Vector3(0f, 0.004f, 0f), new Vector3(0.036f, 0.003f, 0.036f), K.Mats.RedString, false);
-            K.Text3D(t, "SealV", "V", new Vector3(0f, 0.0075f, 0f), Vector3.up, 0.02f, new Color(0.3f, 0.02f, 0.02f), TextAnchor.MiddleCenter, FontStyle.Bold, 64, Vector3.forward);
+            // Every layer sits clearly above the one below (no coplanar faces, so no z-fighting), and the
+            // black paper is a lifted charcoal with a pale rim so it reads on dark velvet and in shadow.
+            var paper = K.Lit("EnvelopeBlack", new Color(0.12f, 0.115f, 0.12f), 0f, 0.3f);
+            var rim = K.Lit("EnvelopeRim", new Color(0.55f, 0.48f, 0.34f), 0.2f, 0.35f);
+            var wax = K.Lit("EnvelopeWax", new Color(0.55f, 0.05f, 0.05f), 0f, 0.55f);
+            K.Box(t, "Body", Vector3.zero, new Vector3(0.2f, 0.003f, 0.13f), rim, false);
+            K.Box(t, "Face", new Vector3(0f, 0.0008f, 0f), new Vector3(0.192f, 0.003f, 0.122f), paper, false);
+            // The flap: two pale folds from the top corners down to the seal.
+            K.Box(t, "FlapA", new Vector3(-0.048f, 0.0028f, 0.033f), new Vector3(0.111f, 0.0008f, 0.003f), rim, false).transform.localRotation = Quaternion.Euler(0f, 30f, 0f);
+            K.Box(t, "FlapB", new Vector3(0.048f, 0.0028f, 0.033f), new Vector3(0.111f, 0.0008f, 0.003f), rim, false).transform.localRotation = Quaternion.Euler(0f, -30f, 0f);
+            K.Prim(t, "Seal", PrimitiveType.Cylinder, new Vector3(0f, 0.0042f, 0.004f), new Vector3(0.04f, 0.0022f, 0.04f), wax, false);
+            K.Text3D(t, "SealV", "V", new Vector3(0f, 0.0068f, 0.004f), Vector3.up, 0.022f, new Color(0.25f, 0.02f, 0.02f), TextAnchor.MiddleCenter, FontStyle.Bold, 64, Vector3.forward);
             var col = g.AddComponent<BoxCollider>();
             col.center = new Vector3(0f, 0.006f, 0f);
             col.size = new Vector3(0.24f, 0.03f, 0.17f);
@@ -700,7 +707,7 @@ namespace Voss.EditorTools
             K.Box(lidPivot.transform, "Lock", new Vector3(0f, -0.02f, -0.6f), new Vector3(0.08f, 0.08f, 0.04f), K.Mats.Brass, false);
             var bcard = SealedEnvelope(boxRoot.transform, "BACKWARDSEnvelope", new Vector3(0f, 1.207f, 0f), Quaternion.Euler(0f, 12f, 0f));
             bcard.AddComponent<EvidencePickup>().Configure(EvidenceIds.Backwards, "BACKWARDS. The box held a word, not a key.");
-            bcard.GetComponent<EvidencePickup>().ConfigureLetter("BACKWARDS");
+            bcard.GetComponent<EvidencePickup>().ConfigureLetter(EvidenceManager.BackwardsLetter);
             var boxLight = K.SpotLight(boxRoot.transform, "BoxLight", new Vector3(0.3f, 2.5f, -0.7f), new Vector3(0f, 1.2f, 0f), new Color(1f, 0.82f, 0.6f), 1.6f, 3.5f, 32f);
             boxLight.shadows = LightShadows.None;
             var boxCtrl = body.AddComponent<BlackBoxController>();
